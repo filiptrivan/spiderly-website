@@ -32,7 +32,7 @@ Spiderly simplifies validation across your application by allowing you to annota
 
 ## Custom Validation Rules
 
-For validation logic that can't be expressed with attributes, use the `ConfigureCustomRules()` partial method. Spiderly generates each validator as a `partial` class with an empty `ConfigureCustomRules()` method. You implement this method in a separate file to add custom [FluentValidation](https://docs.fluentvalidation.net/) rules.
+For validation logic that can't be expressed with attributes, use the `ConfigureCustomRules()` partial method. A rule that needs the database or the network (a value another row holds, for example) goes in the entity service's `Validate{Entity}Async` instead: see [Save Operation Hooks](/docs/backend-customization#save-operation-hooks). Spiderly generates each validator as a `partial` class with an empty `ConfigureCustomRules()` method. You implement this method in a separate file to add custom [FluentValidation](https://docs.fluentvalidation.net/) rules.
 
 ### Example:
 
@@ -88,6 +88,8 @@ public class Product : BusinessObject<long>
 ### Usage
 
 Validates that a string property value is a valid email address. This attribute provides both **server-side** and **client-side** validation.
+
+An address with two dots in a row (`a..b@example.com`, `a@example..com`) is refused. From .NET 10, `System.Net.Mail.MailAddress` throws on such an address, so a mail to it can never go. The built-in login and verification-code requests carry `[Email]` too: an account saved earlier with such an address gets a validation error there, in place of a failed mail.
 
 ### Example:
 
@@ -249,9 +251,9 @@ Entry semantics:
 - MIME entries (`"image/png"`) are enforced server-side (declared-type whitelist + content inspection) and passed to the UI file picker.
 - Type wildcards (`"image/*"`) match any declared type with that prefix.
 - Extension entries (`".pdf"` — leading dot, no `/`) only widen the UI file picker; always pair them with the matching MIME type.
-- `"image/svg+xml"` is validated structurally (XML with an `<svg>` root; active content like scripts and event-handler attributes is rejected) since SVG has no magic bytes, and it skips ImageSharp optimization — the file uploads as-is.
+- `"image/svg+xml"` is validated structurally (XML with an `<svg>` root; active content like scripts and event-handler attributes is rejected) since SVG has no magic bytes, and it skips the image optimization — the file uploads as-is.
 
-Validation failures throw `BusinessException`, so the user sees the specific localized message rather than a generic error.
+A refused file answers 422 `validation_failed`, with the specific localized message under `/file` in `fieldErrors`, so the user sees it rather than a generic error. The [File Storage](/docs/file-storage) page shows the upload flow.
 
 ### Example:
 
