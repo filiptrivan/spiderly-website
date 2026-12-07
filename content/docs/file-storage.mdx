@@ -231,18 +231,18 @@ curl -X POST 'https://api.example.com/api/Product/UploadImageUrlForProduct?dryRu
 
 ### Rate Limiting
 
-All generated `Upload*For*` endpoints are decorated with `[EnableRateLimiting(SpiderlyRateLimitPolicies.BlobUpload)]`. Calling `spiderly.AddRateLimiting()` in your `AddSpiderly(...)` setup registers the policy with a default of **20 requests per minute per caller**. A caller is an IPv4 address or an IPv6 /64 (`Helper.GetCallerKey`), since RFC 6177 gives each site at least one /64. Override the policy in your own `Configure<RateLimiterOptions>` call to tune the limit without forking Spiderly.
+All generated `Upload*For*` endpoints are decorated with `[EnableRateLimiting(SpiderlyRateLimitPolicies.BlobUpload)]`. Calling `spiderly.AddRateLimiting()` in your `AddSpiderly(...)` setup registers the policy with a default of **20 requests per minute per caller**. A caller is an IPv4 address or an IPv6 /64 (`CallerIdentity.GetCallerKey`), since RFC 6177 gives each site at least one /64. Override the policy in your own `Configure<RateLimiterOptions>` call to tune the limit without forking Spiderly.
 
 ### Default image processing
 
-For raster image files (`image/*` except `image/svg+xml` — see `Helper.IsOptimizableImage`), the default `OnBefore{Property}BlobFor{Entity}IsUploaded` hook:
+For raster image files (`image/*` except `image/svg+xml` — see `ImageProcessing.IsOptimizableImage`), the default `OnBefore{Property}BlobFor{Entity}IsUploaded` hook:
 
 1. **Validates dimensions** — if `[ImageWidth]` or `[ImageHeight]` are set, checks exact pixel dimensions
 2. **Optimizes** — converts to **WebP** format at **85% quality**
 
 Every image read goes through Spiderly's image reader, `Spiderly.Shared.Images.ImageReader`: bytes in; the image, its size and its format out, or an `ImageRefusedException`. Use it in your own code too, so no caller depends on the image library inside it.
 
-The reader **decodes only JPEG, PNG, WebP and GIF** (`ImageReader.DecodedFormats`). A decode of any other format, such as TIFF or BMP, gets an `ImageRefusedException` that names the format, so the optimize step refuses it. `Helper.ValidateImageDimensions` and `Helper.OptimizeImage` turn a refusal into a `BusinessException` with the key `ImageCannotBeRead`. The refusal stays as its inner exception, for logs. Uploaded bytes are untrusted, and a decoder that never runs cannot be attacked. The image library inside the reader is NetVips with its bundled libvips (no system library, no license key). The reader reads each signature itself and calls only the libvips loader of that format, so libvips never picks a decoder from the bytes, and its untrusted loaders stay blocked. An animated GIF or WebP keeps every frame, and its size is one frame's. A size or format read (`Identify`, `DetectFormat`) reads only the header, so it also names TIFF, BMP, PBM, TGA and QOI. On an image property, accept only the four decoded formats in `[AcceptedFileTypes]`, or override the optimize hook.
+The reader **decodes only JPEG, PNG, WebP and GIF** (`ImageReader.DecodedFormats`). A decode of any other format, such as TIFF or BMP, gets an `ImageRefusedException` that names the format, so the optimize step refuses it. `ImageProcessing.ValidateImageDimensions` and `ImageProcessing.OptimizeImage` turn a refusal into a `BusinessException` with the key `ImageCannotBeRead`. The refusal stays as its inner exception, for logs. Uploaded bytes are untrusted, and a decoder that never runs cannot be attacked. The image library inside the reader is NetVips with its bundled libvips (no system library, no license key). The reader reads each signature itself and calls only the libvips loader of that format, so libvips never picks a decoder from the bytes, and its untrusted loaders stay blocked. An animated GIF or WebP keeps every frame, and its size is one frame's. A size or format read (`Identify`, `DetectFormat`) reads only the header, so it also names TIFF, BMP, PBM, TGA and QOI. On an image property, accept only the four decoded formats in `[AcceptedFileTypes]`, or override the optimize hook.
 
 SVG is a vector text format the image reader cannot decode, so it skips both steps and uploads as-is; its safety is enforced by the structural validation in the upload flow above.
 
@@ -268,7 +268,7 @@ using Spiderly.Shared.Images;
 public override async Task<byte[]> OptimizeImageForLogoOfBrand(
     Stream stream, IFormFile file, int id)
 {
-    return await Helper.OptimizeImage(
+    return await ImageProcessing.OptimizeImage(
         stream,
         newImageSize: new ImageSize(400, 400),
         quality: 90
@@ -282,7 +282,7 @@ public override async Task<byte[]> OptimizeImageForLogoOfBrand(
 public override async Task<byte[]> OptimizeImageForBannerOfHomePage(
     Stream stream, IFormFile file, long id)
 {
-    return await Helper.ReadAllBytesAsync(stream);
+    return await StreamBytes.ReadAllBytesAsync(stream);
 }
 ```
 
@@ -412,7 +412,7 @@ services.Configure<BlobKeyOptions>(options =>
 
 ### Honest extensions
 
-The default optimize hook transcodes raster images to WebP, and a consumer override may produce any format — so before the key is built, the file name's extension is re-aligned with the bytes actually stored (by magic-byte detection, `Helper.AlignExtensionWithContent`). An admin uploading `photo.jpg` gets a `.webp` key served as `image/webp`; the key never lies about its content.
+The default optimize hook transcodes raster images to WebP, and a consumer override may produce any format — so before the key is built, the file name's extension is re-aligned with the bytes actually stored (by magic-byte detection, `FileContentChecks.AlignExtensionWithContent`). An admin uploading `photo.jpg` gets a `.webp` key served as `image/webp`; the key never lies about its content.
 
 Two cases are deliberately left alone. **SVG keeps its extension**: it is a text format with no magic bytes, so detection can only see the generic XML underneath it, and renaming `logo.svg` to `logo.xml` would have it served as `text/xml` and stop rendering in an `<img>`. And a name that **already agrees with any** detected type is kept as-is, so a container format is never renamed to its generic parent (an `.avif` is also a generic ISO `ftyp` box; a `.docx` is also a `.zip`).
 
