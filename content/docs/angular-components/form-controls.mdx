@@ -229,7 +229,7 @@ Rich text editor (Quill-based) with optional image upload.
 ></spiderly-editor>
 ```
 
-The generated `UploadXImageForY` endpoint on the backend returns an `EditorImageUploadResultDTO` (`Spiderly.Shared.DTO`). The image is WebP-encoded via `Helper.OptimizeImageWithDimensions`, and its post-resize dimensions are written onto the inserted `<img>` tag so storefront renderers can hand them to `next/image` (or equivalent) without re-probing the asset.
+The generated `UploadXImageForY` endpoint on the backend returns an `EditorImageUploadResultDTO` (`Spiderly.Shared.DTO`). The image is WebP-encoded via `ImageOptimizer.OptimizeImageWithDimensions`, and its post-resize dimensions are written onto the inserted `<img>` tag so storefront renderers can hand them to `next/image` (or equivalent) without re-probing the asset.
 
 ## spiderly-markdown
 
