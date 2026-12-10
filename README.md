@@ -2,31 +2,11 @@
   <img src="https://github.com/filiptrivan/spiderly/blob/main/spiderly-logo.svg" alt="Spiderly Logo" width="60"/>
 </div>
 
-# Spiderly Website
+# Spiderly Website (moved)
 
-This is the official website for Spiderly. For the full source code of the Spiderly product itself, please visit the main [Spiderly GitHub repository](https://github.com/filiptrivan/spiderly).
+The Spiderly website now lives in the Spiderly repo, in its [`website/`](https://github.com/filiptrivan/spiderly/tree/main/website) folder. Its full history came with it, so `git log` and `git blame` there reach every commit of this repo.
 
-Website overview:
-
-- Homepage - General Spiderly explanation
-- Docs – Detailed explanations of getting started guide, Spiderly’s core concepts, components, and integration steps.
-- FAQ – Get quick answers to common questions about how Spiderly works and how to use it effectively.
-- Terms of Service
-- Privacy Policy
-
-## Contributing
-
-While the core logic lives in the main Spiderly repo, contributions to the website are also very welcome, whether it’s improving the docs, fixing UI bugs, or enhancing the playground experience.
-
-- Open an issue to report bugs or suggest enhancements
-- Submit a pull request with your proposed changes
-- Start a discussion to explore ideas or ask questions
-
-Every contribution is appreciated and helps make this project better for everyone.
-
-### Good First Issues
-
-To help you get your feet wet and get you familiar with our contribution process, we have a [list of good first issues](https://github.com/filiptrivan/spiderly-website/issues?q=is%3Aissue%20state%3Aopen%20label%3A"good%20first%20issue"), this is a great place to get started.
+This repo is archived. Open an issue or a pull request for the website in [filiptrivan/spiderly](https://github.com/filiptrivan/spiderly).
 
 ### License
 
