@@ -345,7 +345,7 @@ This diagnostic only fires for projects on `<Nullable>enable</Nullable>`. In a n
 
 **Invalid or colliding blob `KeyPrefix`.**
 
-A blob property's key prefix (the custom `KeyPrefix` where declared, the `{Entity}/{Property}` default otherwise — see [File Storage](/docs/file-storage#descriptive-seo-friendly-keys)) is the listing scope for save-time cleanup and staging promotion. Two properties sharing an effective prefix — or one prefix nested under another — would list and delete each other's stored objects, so the model is rejected at build time.
+A blob property's key prefix (the custom `KeyPrefix` where declared, the `{Entity}/{Property}` default otherwise — see [File Storage](/docs/file-storage/storage-keys#descriptive-seo-friendly-keys)) is the listing scope for save-time cleanup and staging promotion. Two properties sharing an effective prefix — or one prefix nested under another — would list and delete each other's stored objects, so the model is rejected at build time.
 
 A custom prefix is also rejected when it cannot work as a storage key: whitespace or non-ASCII characters (they percent-encode in the public URL), a leading, trailing or doubled slash (an empty path segment changes the depth cleanup lists by), or a segment equal to the reserved `_tmp` staging marker (permanent blobs under it read as not-yet-promoted uploads). Uppercase letters and underscores are **not** rejected — they are legal keys everywhere Spiderly stores blobs, and are reported as [SPIDERLY031](#spiderly031) instead.
 
@@ -386,7 +386,7 @@ That is the whole reason this is a separate id from [SPIDERLY030](#spiderly030):
 
 **The Angular client cannot read the controller's `[Route]` template.**
 
-The generated Angular client builds each controller's URL from its class-level `[Route]` template (see [The Angular client reads the controller's `[Route]`](/docs/backend-customization#the-angular-client-reads-the-controllers-route)). It reads a template of this form: `api/` or `/api/`, then one or more segments, then `/[action]`. A segment is literal text or `[controller]`. The `[Route]` must have no other argument. For any other template, the client calls the class-name URL. The backend may not serve that URL, so the call fails with 404 at run time. This warning names the controller at build time.
+The generated Angular client builds each controller's URL from its class-level `[Route]` template (see [The Angular client reads the controller's `[Route]`](/docs/backend-customization/controllers#the-angular-client-reads-the-controllers-route)). It reads a template of this form: `api/` or `/api/`, then one or more segments, then `/[action]`. A segment is literal text or `[controller]`. The `[Route]` must have no other argument. For any other template, the client calls the class-name URL. The backend may not serve that URL, so the call fails with 404 at run time. This warning names the controller at build time.
 
 ```csharp
 // Reported: a route value, a named argument, no [action], or no leading api.
