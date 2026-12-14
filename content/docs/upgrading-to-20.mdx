@@ -123,7 +123,7 @@ fieldErrors.ThrowIfAny();
 
 In 19.x, the admin's HTTP interceptor showed each 422 as one generic error toast. The form showed no field error.
 
-In 20.0, the interceptor has a 422 branch. The form shows each message in red under the control at its pointer. The control gets a red border. The message clears when the user edits that control, and at the next save. The form scrolls to the first error and focuses it. An error with no control on the screen goes to the toast, with its own message. When the form holds that control but does not show it, the toast names the control's label, for example "Description: …".
+In 20.0, the interceptor has a 422 branch. The form shows each message in red under the control at its pointer. The control gets a red border. The message clears when the user edits that control, and at the next save. The form scrolls to the first error and focuses it. When that control is an autocomplete, its list of options stays closed, so the list does not cover the message. An error with no control on the screen goes to the toast, with its own message. When the form holds that control but does not show it, the toast names the control's label, for example "Description: …".
 
 **Before (19.x):**
 
