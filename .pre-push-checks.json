@@ -5,7 +5,7 @@
       "fast": false,
       "handOver": true,
       "commands": {
-        "hand-over": "if ! cmp -s package-lock.json node_modules/.hand-over-lock; then npm ci --prefer-offline --no-audit --no-fund && cp package-lock.json node_modules/.hand-over-lock; fi && npx --no-install fumadocs-mdx && node \"$CI_WORKFLOWS/failing-items/run.mjs\" -- npx --no-install tsc --noEmit --pretty false"
+        "hand-over": "test -x node_modules/.bin/tsc || { echo 'no node_modules: run npm ci'; exit 127; }; npx --no-install fumadocs-mdx && node \"$CI_WORKFLOWS/failing-items/run.mjs\" -- npx --no-install tsc --noEmit --pretty false"
       },
       "ciWorkflows": true,
       "reaches": ["^(src|content)/", "^(package\\.json|package-lock\\.json|tsconfig\\.json|source\\.config\\.ts|next\\.config\\.mjs)$"]
