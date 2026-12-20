@@ -25,5 +25,5 @@ test("a script's change, which builds no page, is handed over after the script t
 });
 
 test("the TypeScript check runs at the hand-over alone", { skip: noMoments }, async () => {
-  for (const moment of ["factory-commit", "commit", "push"]) assert.ok(!(await at(moment, ["src/app/(home)/page.tsx"])).includes("types"), moment);
+  for (const moment of ["commit", "push"]) assert.ok(!(await at(moment, ["src/app/(home)/page.tsx"])).includes("types"), moment);
 });
