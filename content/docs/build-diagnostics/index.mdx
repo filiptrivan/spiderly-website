@@ -1,0 +1,77 @@
+---
+title: Build Diagnostics
+description: Reference for SPIDERLY### diagnostic codes emitted by Spiderly source generators when entity definitions violate a contract.
+---
+
+## Overview
+
+<Callout type="warn">
+  When the build emits **hundreds of CS0246 errors about missing `{Entity}DTO` types**, look for the **SPIDERLY-prefixed diagnostic first** — that is the real cause. A single contract violation aborts `MapperGenerator`, which deletes every entity's generated DTO and produces a flood of downstream CS0246 errors that look unrelated.
+</Callout>
+
+When an entity class violates a contract the source generators rely on — a missing base class, a malformed `[ForeignKey]`, an ambiguous relationship, a broken `[DisplayName]` path — Spiderly emits a **located Roslyn diagnostic** at build time rather than crashing with `CS8785 "generator failed to generate source"`.
+
+Each diagnostic:
+
+- Has a stable `SPIDERLY###` ID (never reused, never renumbered).
+- Renders as a red squiggle in Visual Studio / Rider / VS Code on the offending class or property.
+- Appears in the build output with a clickable file and line.
+- Is parseable by CI logs and AI agents for automated fix suggestions.
+
+Diagnostics are reported by the generator's `SourceProductionContext`, so they behave like any other compiler warning or error — you can suppress individual codes via `<NoWarn>` in the `.csproj`, treat warnings as errors, or filter them in CI output. Severity is **Error** for everything except `SPIDERLY013`, `SPIDERLY031` and `SPIDERLY033` (Warning).
+
+## Diagnostic Reference
+
+| ID | Severity | Title |
+|----|----------|-------|
+| <span id="spiderly001" className="scroll-m-28" />[SPIDERLY001](/docs/build-diagnostics/controllers#spiderly001) | Error | Controller type is not a discovered entity or DTO |
+| <span id="spiderly002" className="scroll-m-28" />[SPIDERLY002](/docs/build-diagnostics/relationships#spiderly002) | Error | Many-to-many entity requires exactly two `[M2MWithMany]` properties |
+| <span id="spiderly003" className="scroll-m-28" />[SPIDERLY003](/docs/build-diagnostics/relationships#spiderly003) | Error | `[ForeignKey]` references a property that does not exist |
+| <span id="spiderly004" className="scroll-m-28" />[SPIDERLY004](/docs/build-diagnostics/relationships#spiderly004) | Error | Foreign key type does not match target primary key |
+| <span id="spiderly005" className="scroll-m-28" />[SPIDERLY005](/docs/build-diagnostics/relationships#spiderly005) | Error | Foreign key is ambiguous — multiple convention matches |
+| <span id="spiderly006" className="scroll-m-28" />[SPIDERLY006](/docs/build-diagnostics/relationships#spiderly006) | Error | Foreign key nullability does not match navigation property |
+| <span id="spiderly007" className="scroll-m-28" />[SPIDERLY007](/docs/build-diagnostics/entities#spiderly007) | Error | `[DisplayName]` path references a property that does not exist |
+| <span id="spiderly008" className="scroll-m-28" />[SPIDERLY008](/docs/build-diagnostics/entities#spiderly008) | Error | `[DisplayName]` path segment is not a many-to-one navigation |
+| <span id="spiderly009" className="scroll-m-28" />[SPIDERLY009](/docs/build-diagnostics/entities#spiderly009) | Error | `[DisplayName]` navigation target entity not found |
+| <span id="spiderly010" className="scroll-m-28" />[SPIDERLY010](/docs/build-diagnostics/entities#spiderly010) | Error | Entity missing required `BusinessObject<T>` / `ReadonlyObject<T>` base |
+| <span id="spiderly011" className="scroll-m-28" />[SPIDERLY011](/docs/build-diagnostics/controllers#spiderly011) | Error | Controller property type is not resolvable for client generation |
+| <span id="spiderly012" className="scroll-m-28" />[SPIDERLY012](/docs/build-diagnostics/relationships#spiderly012) | Error | One-to-many back-reference missing `[M2MWithMany]` |
+| <span id="spiderly013" className="scroll-m-28" />[SPIDERLY013](/docs/build-diagnostics/generators#spiderly013) | Warning | `Backend` folder not found under calling project |
+| <span id="spiderly014" className="scroll-m-28" />[SPIDERLY014](/docs/build-diagnostics/file-storage#spiderly014) | Error | Blob property missing `[AcceptedFileTypes]` attribute |
+| <span id="spiderly015" className="scroll-m-28" />[SPIDERLY015](/docs/build-diagnostics/relationships#spiderly015) | Error | Many-to-one navigation missing `[WithMany]` attribute |
+| <span id="spiderly016" className="scroll-m-28" />[SPIDERLY016](/docs/build-diagnostics/relationships#spiderly016) | Error | `[WithMany]` target collection does not exist on the related entity |
+| <span id="spiderly017" className="scroll-m-28" />[SPIDERLY017](/docs/build-diagnostics/relationships#spiderly017) | Error | `[WithMany]` target collection has the wrong element type |
+| <span id="spiderly018" className="scroll-m-28" />[SPIDERLY018](/docs/build-diagnostics/entities#spiderly018) | Error | Entity primary key type must be `int`, `long`, or `byte` |
+| <span id="spiderly019" className="scroll-m-28" />[SPIDERLY019](/docs/build-diagnostics/relationships#spiderly019) | Error | `[WithOne]` declared on both sides of a one-to-one |
+| <span id="spiderly020" className="scroll-m-28" />[SPIDERLY020](/docs/build-diagnostics/relationships#spiderly020) | Error | `[WithOne]` inverse navigation does not exist on the principal |
+| <span id="spiderly021" className="scroll-m-28" />[SPIDERLY021](/docs/build-diagnostics/relationships#spiderly021) | Error | `[Required]` on the principal navigation of a one-to-one is unenforceable |
+| <span id="spiderly022" className="scroll-m-28" />[SPIDERLY022](/docs/build-diagnostics/relationships#spiderly022) | Error | Self-referential one-to-one is not supported |
+| <span id="spiderly023" className="scroll-m-28" />[SPIDERLY023](/docs/build-diagnostics/relationships#spiderly023) | Error | `[ComplexManyToManyList]` junction has no additional data columns |
+| <span id="spiderly024" className="scroll-m-28" />[SPIDERLY024](/docs/build-diagnostics/generators#spiderly024) | Error | A Spiderly source generator faulted |
+| <span id="spiderly025" className="scroll-m-28" />[SPIDERLY025](/docs/build-diagnostics/entities#spiderly025) | Error | `[DisplayName]` on an entity requires a property path |
+| <span id="spiderly026" className="scroll-m-28" />[SPIDERLY026](/docs/build-diagnostics/entities#spiderly026) | Error | `[UITableColumn]` field does not exist |
+| <span id="spiderly027" className="scroll-m-28" />[SPIDERLY027](/docs/build-diagnostics/entities#spiderly027) | Error | Generic type argument could not be resolved for a base-class property |
+| <span id="spiderly028" className="scroll-m-28" />[SPIDERLY028](/docs/build-diagnostics/entities#spiderly028) | Error | Nullable annotation disagrees with `[Required]` |
+| <span id="spiderly030" className="scroll-m-28" />[SPIDERLY030](/docs/build-diagnostics/file-storage#spiderly030) | Error | Invalid or colliding blob `KeyPrefix` |
+| <span id="spiderly031" className="scroll-m-28" />[SPIDERLY031](/docs/build-diagnostics/file-storage#spiderly031) | Warning | Blob `KeyPrefix` departs from the lowercase kebab-case convention |
+| <span id="spiderly033" className="scroll-m-28" />[SPIDERLY033](/docs/build-diagnostics/controllers#spiderly033) | Warning | The Angular client cannot read the controller's `[Route]` template |
+
+## Suppressing Diagnostics
+
+To suppress a specific diagnostic project-wide, add it to `<NoWarn>` in the consuming project's `.csproj`:
+
+```xml
+<PropertyGroup>
+  <NoWarn>$(NoWarn);SPIDERLY013</NoWarn>
+</PropertyGroup>
+```
+
+Suppress at a single site with a `#pragma`:
+
+```csharp
+#pragma warning disable SPIDERLY013
+// ...code that triggers the diagnostic...
+#pragma warning restore SPIDERLY013
+```
+
+Use sparingly — each diagnostic points at a real contract violation that will produce broken generated code.

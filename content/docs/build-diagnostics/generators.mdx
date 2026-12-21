@@ -1,0 +1,22 @@
+---
+title: Generators
+description: Diagnostics for the source generators themselves, such as the project layout they read and a generator that faults.
+---
+
+## SPIDERLY013
+
+**`Backend` folder not found under calling project.**
+
+The file-emitting generators (Angular entities/controllers/validators/details/enums) walk up from the calling project to find a `Backend` folder as an anchor for writing output. They emit this warning and skip file emission if the folder can't be found.
+
+**Fix:** ensure your backend project lives under a folder named `Backend` (or pass a custom name if your generator consumer supports it).
+
+## SPIDERLY024
+
+**A Spiderly source generator faulted.**
+
+A generator threw an unexpected exception, so it contributed **no output** and everything it generates is missing from the compilation — which usually shows up as a cascade of "type or member does not exist" errors in code that references the missing output. The message names the generator, the exception type, and its message.
+
+This is a bug in Spiderly, not in your code. It is reported instead of the compiler's own `CS8785` so that the build fails loudly and names what died, rather than silently omitting generated code.
+
+**Fix:** please [open an issue](https://github.com/filiptrivan/spiderly/issues) with the entity shape that triggered it — the exception message plus the entity's attributes and property types is usually enough to reproduce.

@@ -24,7 +24,7 @@ Both parts are customizable per property, and for `[S3PublicStorage]` they matte
 public string Url { get; set; }
 ```
 
-The prefix is also the listing scope for save-time cleanup and staging promotion, so it must be unique per blob property, no prefix may be a path-parent of another, and custom values must be lowercase ASCII kebab-case segments — all enforced at build time by [`SPIDERLY030`](/docs/build-diagnostics#spiderly030).
+The prefix is also the listing scope for save-time cleanup and staging promotion, so it must be unique per blob property, no prefix may be a path-parent of another, and custom values must be lowercase ASCII kebab-case segments — all enforced at build time by [`SPIDERLY030`](/docs/build-diagnostics/file-storage#spiderly030).
 
 ### Descriptive file names — the `GetBlobDescriptiveName` hook
 

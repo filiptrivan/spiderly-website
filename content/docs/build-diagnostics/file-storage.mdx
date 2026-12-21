@@ -1,0 +1,65 @@
+---
+title: File Storage
+description: Diagnostics for blob properties, such as the accepted file types and the storage key prefix.
+---
+
+## SPIDERLY014
+
+**Blob property missing `[AcceptedFileTypes]` attribute.**
+
+Every blob property (any property decorated with a `StorageAttribute` subclass like `[S3PublicStorage]`, `[S3PrivateStorage]`, `[DiskStorage]`, or a custom one) must declare `[AcceptedFileTypes("mime/type", ...)]` with at least one MIME-typed value. There is no implicit default — the old images-only fallback has been removed so every blob property's upload whitelist is an explicit, auditable decision at the source level.
+
+An attribute that contains only extension values (e.g. `[AcceptedFileTypes(".pdf")]`) also trips this because the generator filters to MIME-typed entries (values containing `/`) when emitting the server-side validator.
+
+**Fix:** add `[AcceptedFileTypes(...)]` with one or more MIME types. Examples:
+
+```csharp
+[S3PublicStorage]
+[AcceptedFileTypes("image/jpeg", "image/png", "image/webp", "image/avif")]
+public string ImageUrl { get; set; }
+
+[S3PublicStorage]
+[AcceptedFileTypes("application/pdf", ".pdf")]
+public string PdfFile { get; set; }
+```
+
+## SPIDERLY030
+
+**Invalid or colliding blob `KeyPrefix`.**
+
+A blob property's key prefix (the custom `KeyPrefix` where declared, the `{Entity}/{Property}` default otherwise — see [File Storage](/docs/file-storage/storage-keys#descriptive-seo-friendly-keys)) is the listing scope for save-time cleanup and staging promotion. Two properties sharing an effective prefix — or one prefix nested under another — would list and delete each other's stored objects, so the model is rejected at build time.
+
+A custom prefix is also rejected when it cannot work as a storage key: whitespace or non-ASCII characters (they percent-encode in the public URL), a leading, trailing or doubled slash (an empty path segment changes the depth cleanup lists by), or a segment equal to the reserved `_tmp` staging marker (permanent blobs under it read as not-yet-promoted uploads). Uppercase letters and underscores are **not** rejected — they are legal keys everywhere Spiderly stores blobs, and are reported as [SPIDERLY031](#spiderly031) instead.
+
+```csharp
+// Reported: two properties claim the same prefix.
+public class ProductMedia : BusinessObject<long>
+{
+    [S3PublicStorage(KeyPrefix = "products")]
+    public string Url { get; set; }
+}
+
+public class Catalog : BusinessObject<int>
+{
+    [S3PublicStorage(KeyPrefix = "products")] // collides with ProductMedia.Url
+    public string File { get; set; }
+}
+```
+
+**Fix:** give every blob property a distinct, non-nested prefix (`"products"` and `"product-thumbs"` are fine together; `"products"` and `"products/thumbs"` are not).
+
+## SPIDERLY031
+
+**Blob `KeyPrefix` departs from the lowercase kebab-case convention.**
+
+The prefix works, but it contains uppercase letters or underscores while the rest of the key — the slugified file segment — is lowercase kebab-case, so a mixed convention reads as a mistake in a public URL.
+
+This is a **warning, deliberately**. Both forms are valid keys in every storage provider Spiderly targets, so if your prefix has to match an existing bucket layout, suppress it and keep the real guard armed:
+
+```xml
+<PropertyGroup>
+  <NoWarn>$(NoWarn);SPIDERLY031</NoWarn>
+</PropertyGroup>
+```
+
+That is the whole reason this is a separate id from [SPIDERLY030](#spiderly030): suppressing a naming preference must not also switch off the check that stops one property deleting another property's blobs.
