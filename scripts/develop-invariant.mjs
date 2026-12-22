@@ -18,11 +18,17 @@ export const CHECK = 'master is an ancestor of develop';
 
 const FIX = 'git checkout develop && git rebase origin/master && git push --force-with-lease';
 
-/** The Failing item line of this check, `message` for a person. */
-export const failingItemLine = (message) =>
-  `::failing-item::${JSON.stringify({ kind: 'check', name: CHECK, message })}`;
-
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+
+/** A red verdict: `message` for a person, the lines of `detail` under it, then its Failing item. */
+const red = (message, detail = []) => ({
+  ok: false,
+  lines: [
+    `develop invariant: ${message}`,
+    ...detail,
+    `::failing-item::${JSON.stringify({ kind: 'check', name: CHECK, message })}`,
+  ],
+});
 
 /**
  * The verdict of the repo at `cwd`: `{ ok, lines }`, the lines to print. Red when the clone holds no
@@ -30,8 +36,7 @@ const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
  */
 export function developInvariant(cwd = '.') {
   if (git(cwd, 'rev-parse', '--verify', '--quiet', 'origin/master^{commit}').status !== 0) {
-    const message = 'this clone holds no origin/master; fetch it: git fetch origin master';
-    return { ok: false, lines: [`develop invariant: ${message}`, failingItemLine(message)] };
+    return red('this clone holds no origin/master; fetch it: git fetch origin master');
   }
   const ancestor = git(cwd, 'merge-base', '--is-ancestor', 'origin/master', 'HEAD');
   if (ancestor.status === 0) {
@@ -42,23 +47,15 @@ export function developInvariant(cwd = '.') {
       ],
     };
   }
-  if (ancestor.status !== 1) {
-    const message = `git merge-base failed: ${ancestor.stderr.trim()}`;
-    return { ok: false, lines: [`develop invariant: ${message}`, failingItemLine(message)] };
-  }
+  if (ancestor.status !== 1) return red(`git merge-base failed: ${ancestor.stderr.trim()}`);
   const missing = git(cwd, 'log', '--oneline', 'HEAD..origin/master')
     .stdout.trim()
     .split('\n')
     .filter(Boolean);
-  const message = `master holds ${missing.length} commit(s) that develop does not; the release fast-forward of master fails until you run: ${FIX}`;
-  return {
-    ok: false,
-    lines: [
-      `develop invariant: ${message}`,
-      ...missing.map((line) => `  ${line}`),
-      failingItemLine(message),
-    ],
-  };
+  return red(
+    `master holds ${missing.length} commit(s) that develop does not; the release fast-forward of master fails until you run: ${FIX}`,
+    missing.map((line) => `  ${line}`),
+  );
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

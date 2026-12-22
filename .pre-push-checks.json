@@ -24,8 +24,7 @@
       "name": "workflow policy",
       "fast": true,
       "command": "node \"$CI_WORKFLOWS/workflow-policy/pins.mjs\" --root .",
-      "ciWorkflows": true,
-      "reaches": ["^\\.github/workflows/", "^\\.afk/workflows/"]
+      "ciWorkflows": true
     }
   ]
 }
