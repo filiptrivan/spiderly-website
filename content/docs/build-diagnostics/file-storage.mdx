@@ -66,11 +66,11 @@ That is the whole reason this is a separate id from [SPIDERLY030](#spiderly030):
 
 ## SPIDERLY034
 
-**`[AcceptedFileTypes]` names a picture format the image reader cannot read.**
+**`[AcceptedFileTypes]` names an image format the image reader cannot read.**
 
-Spiderly's image reader reads JPEG, PNG, WebP, GIF, AVIF and TIFF (see [the upload pipeline](/docs/file-storage/upload-pipeline)). A column that accepts another raster picture format, such as HEIC or BMP, refuses each upload of it at run time. So the build fails, and the error names the column and the format. The check reads both media types (`"image/heic"`) and extensions (`".heic"`).
+Spiderly's image reader reads JPEG, PNG, WebP, GIF, AVIF and TIFF (see [the upload pipeline](/docs/file-storage/upload-pipeline)). Each upload of another raster image format, such as HEIC or BMP, fails at run time. So a column that accepts such a format fails the build. The error names the column and the format. The check reads both media types (`"image/heic"`) and extensions (`".heic"`).
 
-SVG, video, PDF and any other file that is no raster picture pass. `"image/*"` passes too, since it names no one format.
+SVG, video, PDF and other files that are not raster images pass. `"image/*"` passes too, since it names no one format.
 
 ```csharp
 // Reported: the reader cannot read a HEIC.
@@ -79,4 +79,4 @@ SVG, video, PDF and any other file that is no raster picture pass. `"image/*"` p
 public string ImageUrl { get; set; }
 ```
 
-**Fix:** remove the format from `[AcceptedFileTypes]`.
+**Fix:** remove the format from `[AcceptedFileTypes]`. Does your app override the column's optimize hook and read that format itself? Then suppress SPIDERLY034 at the column with `#pragma warning disable SPIDERLY034` (see [Suppressing Diagnostics](/docs/build-diagnostics#suppressing-diagnostics)).
