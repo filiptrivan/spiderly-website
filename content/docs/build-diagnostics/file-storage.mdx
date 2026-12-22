@@ -63,3 +63,20 @@ This is a **warning, deliberately**. Both forms are valid keys in every storage 
 ```
 
 That is the whole reason this is a separate id from [SPIDERLY030](#spiderly030): suppressing a naming preference must not also switch off the check that stops one property deleting another property's blobs.
+
+## SPIDERLY034
+
+**`[AcceptedFileTypes]` names a picture format the image reader cannot read.**
+
+Spiderly's image reader reads JPEG, PNG, WebP, GIF, AVIF and TIFF (see [the upload pipeline](/docs/file-storage/upload-pipeline)). A column that accepts another raster picture format, such as HEIC or BMP, refuses each upload of it at run time. So the build fails, and the error names the column and the format. The check reads both media types (`"image/heic"`) and extensions (`".heic"`).
+
+SVG, video, PDF and any other file that is no raster picture pass. `"image/*"` passes too, since it names no one format.
+
+```csharp
+// Reported: the reader cannot read a HEIC.
+[S3PublicStorage]
+[AcceptedFileTypes("image/jpeg", "image/heic", ".heic")]
+public string ImageUrl { get; set; }
+```
+
+**Fix:** remove the format from `[AcceptedFileTypes]`.
