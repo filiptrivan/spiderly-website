@@ -1,6 +1,12 @@
 {
   "checks": [
     {
+      "name": "script tests",
+      "fast": true,
+      "command": "node --test scripts/*.test.mjs",
+      "ciWorkflows": true
+    },
+    {
       "name": "size cap",
       "fast": true,
       "command": "node \"$CI_WORKFLOWS/size-cap/size-cap.mjs\" --base origin/develop",

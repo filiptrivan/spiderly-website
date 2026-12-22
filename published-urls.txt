@@ -24,6 +24,11 @@
 /docs/backend-customization/transactions-exceptions-and-clock
 /docs/background-jobs
 /docs/build-diagnostics
+/docs/build-diagnostics/controllers
+/docs/build-diagnostics/entities
+/docs/build-diagnostics/file-storage
+/docs/build-diagnostics/generators
+/docs/build-diagnostics/relationships
 /docs/claude-code
 /docs/cli-reference
 /docs/database-providers

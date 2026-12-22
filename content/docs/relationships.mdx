@@ -204,9 +204,9 @@ This maps a real one-to-one (`HasOne().WithOne().HasForeignKey()`), adds an auto
 - `[Required]` on the `[WithOne]` navigation → non-nullable FK → the dependent must have a principal.
 - No `[Required]` → nullable FK → optional; the unique index allows **many NULLs** (Postgres `NULLS DISTINCT` / SQL Server's auto `IS NOT NULL` filter — handled by provider conventions, no manual config).
 
-The schema cannot enforce "every principal has a dependent" (that direction is always 0..1), so `[Required]` on the principal-side navigation is a build error ([SPIDERLY021](/docs/build-diagnostics#spiderly021)).
+The schema cannot enforce "every principal has a dependent" (that direction is always 0..1), so `[Required]` on the principal-side navigation is a build error ([SPIDERLY021](/docs/build-diagnostics/relationships#spiderly021)).
 
-Other notes: cascade is app-layer (`[CascadeDelete]` / `[SetNull]`), exactly like many-to-one — no DB-level `ON DELETE CASCADE`. A parameterless `[WithOne]` makes the relationship unidirectional. Self-referential one-to-one is unsupported ([SPIDERLY022](/docs/build-diagnostics#spiderly022)). The principal-side inverse renders nothing in the admin by default (the FK lives on the dependent); add `[UIDoNotGenerate]` to the dependent's nav for a fully code-managed 1-1.
+Other notes: cascade is app-layer (`[CascadeDelete]` / `[SetNull]`), exactly like many-to-one — no DB-level `ON DELETE CASCADE`. A parameterless `[WithOne]` makes the relationship unidirectional. Self-referential one-to-one is unsupported ([SPIDERLY022](/docs/build-diagnostics/relationships#spiderly022)). The principal-side inverse renders nothing in the admin by default (the FK lives on the dependent); add `[UIDoNotGenerate]` to the dependent's nav for a fully code-managed 1-1.
 
 ## Simple Many-to-Many
 
