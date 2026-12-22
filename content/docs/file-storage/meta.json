@@ -5,6 +5,7 @@
     "upload-pipeline",
     "displaying-files",
     "storage-keys",
-    "lifecycle-and-cleanup"
+    "lifecycle-and-cleanup",
+    "media-store"
   ]
 }
