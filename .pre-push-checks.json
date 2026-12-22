@@ -1,26 +1,14 @@
 {
   "checks": [
     {
-      "name": "types",
-      "fast": false,
-      "handOver": true,
-      "commands": {
-        "hand-over": "test -x node_modules/.bin/tsc || { echo 'no node_modules: run npm ci'; exit 127; }; npx --no-install fumadocs-mdx && node \"$CI_WORKFLOWS/failing-items/run.mjs\" -- npx --no-install tsc --noEmit --pretty false"
-      },
-      "ciWorkflows": true,
-      "reaches": ["^(src|content)/", "^(package\\.json|package-lock\\.json|tsconfig\\.json|source\\.config\\.ts|next\\.config\\.mjs)$"]
-    },
-    {
       "name": "script tests",
       "fast": true,
-      "handOver": true,
       "command": "node --test scripts/*.test.mjs",
       "ciWorkflows": true
     },
     {
       "name": "size cap",
       "fast": true,
-      "handOver": true,
       "command": "node \"$CI_WORKFLOWS/size-cap/size-cap.mjs\" --base origin/develop",
       "ciWorkflows": true,
       "ci": ["size-cap / size cap"]

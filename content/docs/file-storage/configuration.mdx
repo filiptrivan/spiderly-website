@@ -67,7 +67,7 @@ These attributes add both server-side and client-side validation. See the [Valid
 
 | Attribute                                | Description                           | Default                                                                                                 |
 | ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `[AcceptedFileTypes("image/*", ".pdf")]` | Allowed MIME types or extensions      | **Required.** No default — build error [`SPIDERLY014`](/docs/build-diagnostics#spiderly014) if missing. |
+| `[AcceptedFileTypes("image/*", ".pdf")]` | Allowed MIME types or extensions      | **Required.** No default — build error [`SPIDERLY014`](/docs/build-diagnostics/file-storage#spiderly014) if missing. |
 | `[MaxFileSize(5_000_000)]`               | Max file size in bytes                | 20 MB                                                                                                   |
 | `[ImageWidth(800)]`                      | Required exact image width in pixels  | No validation                                                                                           |
 | `[ImageHeight(600)]`                     | Required exact image height in pixels | No validation                                                                                           |

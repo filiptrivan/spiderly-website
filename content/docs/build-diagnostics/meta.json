@@ -1,0 +1,4 @@
+{
+  "title": "Build Diagnostics",
+  "pages": ["entities", "relationships", "file-storage", "controllers", "generators"]
+}

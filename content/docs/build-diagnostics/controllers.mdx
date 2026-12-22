@@ -1,0 +1,36 @@
+---
+title: Controllers
+description: Diagnostics for controllers and the generated Angular client.
+---
+
+## SPIDERLY001
+
+**Controller type is not a discovered entity or DTO.**
+
+A controller action takes or returns a class that isn't marked with `[SpiderlyDTO]` and doesn't inherit from `BusinessObject<T>` / `ReadonlyObject<T>`. The generated Angular client would reference an undefined TypeScript type.
+
+**Fix:** add `[SpiderlyDTO]` to the class, or make it inherit from a Spiderly entity base class.
+
+## SPIDERLY011
+
+**Controller property type is not resolvable for client generation.**
+
+A generated controller method references a navigation property whose target entity cannot be discovered, so the Angular autocomplete / dropdown method cannot be generated.
+
+**Fix:** ensure the target entity exists in a `.Entities` namespace and its project is referenced.
+
+## SPIDERLY033
+
+**The Angular client cannot read the controller's `[Route]` template.**
+
+The generated Angular client builds each controller's URL from its class-level `[Route]` template (see [The Angular client reads the controller's `[Route]`](/docs/backend-customization/controllers#the-angular-client-reads-the-controllers-route)). It reads a template of this form: `api/` or `/api/`, then one or more segments, then `/[action]`. A segment is literal text or `[controller]`. The `[Route]` must have no other argument. For any other template, the client calls the class-name URL. The backend may not serve that URL, so the call fails with 404 at run time. This warning names the controller at build time.
+
+```csharp
+// Reported: a route value, a named argument, no [action], or no leading api.
+[Route("/api/Order/{id}/[action]")]
+[Route("/api/Order/[action]", Name = "orders")]
+[Route("/api/Order")]
+[Route("/v2/Order/[action]")]
+```
+
+**Fix:** change the template to a form the client reads, or mark the controller with `[UIDoNotGenerate]` and write its client by hand.
