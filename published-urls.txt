@@ -42,6 +42,7 @@
 /docs/file-storage/configuration
 /docs/file-storage/displaying-files
 /docs/file-storage/lifecycle-and-cleanup
+/docs/file-storage/media-store
 /docs/file-storage/storage-keys
 /docs/file-storage/upload-pipeline
 /docs/filtering-and-pagination
