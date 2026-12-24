@@ -79,4 +79,4 @@ SVG, video, PDF and other files that are not raster images pass. `"image/*"` pas
 public string ImageUrl { get; set; }
 ```
 
-**Fix:** remove the format from `[AcceptedFileTypes]`. Does your app override the column's optimize hook and read that format itself? Then suppress SPIDERLY034 at the column with `#pragma warning disable SPIDERLY034` (see [Suppressing Diagnostics](/docs/build-diagnostics#suppressing-diagnostics)).
+**Fix:** remove the format from `[AcceptedFileTypes]`. Does your app's [Upload rule](/docs/file-storage/media-store#the-upload-rule) decode that format with a library of its own, and store a format the reader reads? Then suppress SPIDERLY034 at the column with `#pragma warning disable SPIDERLY034` (see [Suppressing Diagnostics](/docs/build-diagnostics#suppressing-diagnostics)).

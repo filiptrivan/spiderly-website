@@ -7,13 +7,13 @@ description: What changes in Spiderly 21.0.0, and what replaces each removed fil
 
 Spiderly 21.0.0 is a major release. In 21.0, an upload puts its file at its final address, through the [media store](/docs/file-storage/media-store). The app's one Upload rule passes the bytes of every upload. A nightly sweep deletes each upload that no save used.
 
-So the upload reads no file name, stages nothing under `_tmp/`, and a save moves no file. The generated upload, its hooks and the old storage upload go.
+So the upload reads no file name, stages nothing under `_tmp/`, and a save moves no file. The generated upload changes its signature, and its old hooks and the old storage upload are removed.
 
 To upgrade, update each Spiderly NuGet package and the `spiderly` npm package to `21.0.0`. Then rebuild the backend, so the source generators write the new services and controllers. Then do the steps below.
 
 ## 1. An upload answers an object, and a client sends `name`
 
-In 20.x, `Upload{Property}For{Entity}` answered the stored key as a string. `Upload{Property}ImageFor{Entity}` answered an `EditorImageUploadResultDTO`. The file's own name carried the row id, as `{id}-{name}`.
+In 20.x, `Upload{Property}For{Entity}` answered the stored address as a string. `Upload{Property}ImageFor{Entity}` answered an `EditorImageUploadResultDTO`. The file's own name carried the row id, as `{id}-{name}`.
 
 In 21.0, both uploads answer `UploadedFileDTO`, the JSON `{ url, width, height }`. `width` and `height` are null for a file that is no raster picture. The multipart form holds the `file`, and an optional `name`, such as the row's display name. The server makes the address from the bytes and `name`. It never reads the file's own name.
 
@@ -39,23 +39,9 @@ Each upload needs the Insert **or** the Update permission of the entity, since a
 
 ## 2. Register the media store
 
-The generated `AddEntityServices` of an app with a blob column registers the media store, so an app uploads with no more code. To get Upload records and the nightly sweep, declare an Upload record entity and a holders function, and register both:
+An app with a blob column uploads with no more code: the generated `AddEntityServices` registers the media store. For Upload records and the nightly sweep, call `spiderly.AddMediaStore<TUploadRecord, TAddressHolders>()` and `app.SpiderlyUseMediaSweepRecurringJob()`. [Media Store](/docs/file-storage/media-store#register-it) shows the Upload record, the holders function and the values your app gives. Then add a migration for the Upload record table.
 
-```csharp
-spiderly.AddMediaStore<UploadRecord, AddressHolders>(media =>
-{
-    media.MaxImagePixels = 64_000_000;
-    media.MaxImageBytes = 16_000_000;
-    media.SetWait<S3PublicStorageService>(TimeSpan.FromDays(30));
-    media.UploadRule = MyUploadRule.RunAsync;
-});
-
-app.SpiderlyUseMediaSweepRecurringJob();
-```
-
-Spiderly holds no default for these values. A bucket with no wait gets no sweep, and an app with no limit refuses no size. Without an Upload rule, the bytes are stored as they are: 21.0 makes no WebP by default. [Media Store](/docs/file-storage/media-store#register-it) shows the Upload record and the holders function.
-
-Then add a migration for the Upload record table.
+21.0 makes no WebP by default. To convert pictures, give the app an Upload rule.
 
 ## 3. Each removed API, and what replaces it
 
@@ -100,13 +86,13 @@ A save refuses an address under a `_tmp/` folder with "The upload expired. Uploa
 | `BlobKeyOptions.UniquenessSuffixLength`                                            | None. The content hash in the key names new bytes.                              |
 | The `BlobKeyOptions` parameter of the Disk, S3 public and S3 private storage service constructors | None                                                          |
 | `SaveFileStep.CheckAsync(storage, keyPrefix, …)`                                   | `SaveFileStep.CheckAsync(storage, …)`                                           |
-| `MediaStore<TUploadRecord>`                                                        | `MediaStore`, with `IUploadRecords` optional                                    |
+| `MediaStore<TUploadRecord>`                                                        | `MediaStore`. `AddMediaStore<TUploadRecord, TAddressHolders>()` adds the Upload records.                                    |
 
-A custom storage adapter implements the new `IFileManager`: `PutAsync`, `AddressOf`, `KeyOf`, `ExistsAsync`, `DeleteAsync` and `GetFileDataAsync` ([Custom Adapters](/docs/file-storage/configuration#custom-adapters)).
+A custom storage adapter implements the new `IFileManager` ([Custom Adapters](/docs/file-storage/configuration#custom-adapters)).
 
 ## 4. A one-request create
 
-In 20.x, an action that created a row with its file uploaded under `_tmp`, saved, moved the file and saved again. In 21.0, the action calls the generated upload and then the generated save, and nothing moves. [A One-request Create](/docs/file-storage/media-store#a-one-request-create) shows it.
+In 20.x, a create with a file took four steps. The action uploaded under `_tmp`, saved, moved the file and saved again. In 21.0, the action calls the generated upload and then the generated save, and nothing moves. [A One-request Create](/docs/file-storage/media-store#a-one-request-create) shows it.
 
 ## Checklist
 

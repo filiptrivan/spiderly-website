@@ -120,7 +120,9 @@ public class JobApplicationController : JobApplicationBaseController
 
     [HttpPost]
     [AllowAnonymous]
-    public async Task<JobApplicationMainUIFormDTO> Apply([FromForm] string email, IFormFile resume)
+    [EnableRateLimiting(SpiderlyRateLimitPolicies.BlobUpload)] // as on each generated upload
+    [RequestSizeLimit(11_000_000)] // the column's [MaxFileSize] of 10 MB, and 1 MB for the form
+    public async Task<JobApplicationMainUIFormDTO> Apply([FromForm] string email, [FromForm] IFormFile resume)
     {
         // 1. The media store puts the file at its final address, with a pending Upload record.
         UploadedFileDTO file = await _jobApplicationService.UploadResumeUrlForJobApplication(resume, name: null, authorize: false);
@@ -137,8 +139,8 @@ public class JobApplicationController : JobApplicationBaseController
 }
 ```
 
-The upload runs every check of the column: the file attributes, the size limits, the Upload rule and the column's own check. The save then runs its own validation and its file step. A refusal of either answers 422, as the generated endpoints do.
+The upload runs every check of the column. These are the file attributes, the size limits, the Upload rule and the column's own check. The save then runs its validation and its file step. A refusal of either answers 422, as the generated endpoints do. Your action gives itself the rate limit and the request size limit of a generated upload endpoint.
 
-No step moves a file, so no second save is needed. Put writes the Upload record in a scope of its own, so the record outlives a failed save. A failed save leaves the record pending, and the [nightly sweep](#the-nightly-sweep) deletes the file after its bucket's wait. The column keeps the admin's file control, its validation and its cleanup.
+No step moves a file, so the action saves once. Put writes the Upload record in a scope of its own, so the record outlives a failed save. A failed save leaves the record pending, and the [nightly sweep](#the-nightly-sweep) deletes the file after its bucket's wait. The column keeps the admin's file control, its validation and its cleanup.
 
 `name: null` gives the key the content hash alone. Use it for a private file, so that its address holds no personal text.
