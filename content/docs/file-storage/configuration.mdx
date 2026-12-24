@@ -184,18 +184,16 @@ Spiderly ships only the three adapters above. Other backends (Cloudinary, Azure 
 ```csharp
 public class CloudinaryStorageService : IFileManager
 {
-    public Task<string> PutAsync(string key, Stream content) { /* impl */ }
-    public string AddressOf(string key)                  { /* impl */ }
-    public string? KeyOf(string address)                 { /* null for an address on another host */ }
-    public Task<bool> ExistsAsync(string key)            { /* one HEAD */ }
-    public Task DeleteAsync(string address)              { /* impl */ }
-    public Task<string> UploadFileAsync(...)             { /* impl */ }
-    public Task DeleteNonActiveBlobs(...)                { /* impl */ }
-    public Task<string> GetFileDataAsync(string key)     { /* impl */ }
-    public Task<string> MoveBlobToEntityPathAsync(...)   { /* impl */ }
-    public Task DeleteNonActiveEditorImages(...)         { /* impl */ }
+    public Task<string> PutAsync(string key, Stream content) { /* write the file at the key, answer AddressOf(key) */ }
+    public string AddressOf(string key)                      { /* the address a row stores */ }
+    public string? KeyOf(string address)                     { /* null for an address on another host */ }
+    public Task<bool> ExistsAsync(string key)                { /* one HEAD */ }
+    public Task DeleteAsync(string address)                  { /* one file; a missing file is no error */ }
+    public Task<string?> GetFileDataAsync(string key)        { /* impl */ }
 }
 ```
+
+The adapter never lists a bucket. The [media store](/docs/file-storage/media-store) puts each file a row holds through `PutAsync`, and the save's file step and the nightly sweep delete one address at a time.
 
 ### Step 2 — Subclass `StorageAttribute`
 

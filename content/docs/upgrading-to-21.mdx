@@ -1,0 +1,118 @@
+---
+title: Upgrading to 21.0
+description: What changes in Spiderly 21.0.0, and what replaces each removed file-storage API.
+---
+
+## Overview
+
+Spiderly 21.0.0 is a major release. In 21.0, an upload puts its file at its final address, through the [media store](/docs/file-storage/media-store). The app's one Upload rule passes the bytes of every upload. A nightly sweep deletes each upload that no save used.
+
+So the upload reads no file name, stages nothing under `_tmp/`, and a save moves no file. The generated upload, its hooks and the old storage upload go.
+
+To upgrade, update each Spiderly NuGet package and the `spiderly` npm package to `21.0.0`. Then rebuild the backend, so the source generators write the new services and controllers. Then do the steps below.
+
+## 1. An upload answers an object, and a client sends `name`
+
+In 20.x, `Upload{Property}For{Entity}` answered the stored key as a string. `Upload{Property}ImageFor{Entity}` answered an `EditorImageUploadResultDTO`. The file's own name carried the row id, as `{id}-{name}`.
+
+In 21.0, both uploads answer `UploadedFileDTO`, the JSON `{ url, width, height }`. `width` and `height` are null for a file that is no raster picture. The multipart form holds the `file`, and an optional `name`, such as the row's display name. The server makes the address from the bytes and `name`. It never reads the file's own name.
+
+**Before (20.x):**
+
+```bash
+curl -X POST 'https://api.example.com/api/Product/UploadImageUrlForProduct' \
+  -F 'file=@12-photo.jpg;type=image/jpeg'
+# "https://cdn.example.com/products/12-cordless-drill.webp"
+```
+
+**After (21.0):**
+
+```bash
+curl -X POST 'https://api.example.com/api/Product/UploadImageUrlForProduct' \
+  -F 'file=@photo.jpg;type=image/jpeg' -F 'name=Cordless drill'
+# {"url":"https://cdn.example.com/products/cordless-drill-3f9a21c40b7d8e15.jpg","width":1200,"height":800}
+```
+
+A client reads `url` from the answer and writes it in the column. In Angular, build the form with `buildUploadFormData(file, name)`, and read the answer as `UploadedFile`. The `spiderly-file`, `spiderly-editor` and `spiderly-markdown` controls take a `name` input in place of `objectId`. The admin's generated forms give them the form's display name.
+
+Each upload needs the Insert **or** the Update permission of the entity, since an upload names no row.
+
+## 2. Register the media store
+
+The generated `AddEntityServices` of an app with a blob column registers the media store, so an app uploads with no more code. To get Upload records and the nightly sweep, declare an Upload record entity and a holders function, and register both:
+
+```csharp
+spiderly.AddMediaStore<UploadRecord, AddressHolders>(media =>
+{
+    media.MaxImagePixels = 64_000_000;
+    media.MaxImageBytes = 16_000_000;
+    media.SetWait<S3PublicStorageService>(TimeSpan.FromDays(30));
+    media.UploadRule = MyUploadRule.RunAsync;
+});
+
+app.SpiderlyUseMediaSweepRecurringJob();
+```
+
+Spiderly holds no default for these values. A bucket with no wait gets no sweep, and an app with no limit refuses no size. Without an Upload rule, the bytes are stored as they are: 21.0 makes no WebP by default. [Media Store](/docs/file-storage/media-store#register-it) shows the Upload record and the holders function.
+
+Then add a migration for the Upload record table.
+
+## 3. Each removed API, and what replaces it
+
+### The file name
+
+| Removed (20.x)                                                         | Replaced by (21.0)                                                                                    |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| The row id read from the file name (`Helper.GetObjectIdFromFileName`)  | None. An upload names no row. A save writes the answer's `url` in the column.                         |
+| The extension read from the file name (`Helper.GetFileExtensionFromFileName`, `Helper.AlignExtensionWithContent`) | None. The media store reads the format from the bytes, and the extension comes from the stored format. |
+| The descriptive-name hook `GetBlobDescriptiveNameFor{Property}Of{Entity}(id)` | The upload's `name` form field.                                                               |
+
+### The generated upload and its hooks
+
+| Removed (20.x)                                                                                    | Replaced by (21.0)                                                                  |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `Upload{Property}For{Entity}(file, authorizeUpdate, authorizeInsert, dryRun)`, answering a string | `Upload{Property}For{Entity}(file, name, authorize, dryRun)`, answering `UploadedFileDTO` |
+| `Upload{Property}ImageFor{Entity}`, answering `EditorImageUploadResultDTO`                        | The same upload, answering `UploadedFileDTO`                                        |
+| `EditorImageUploadResultDTO`, and the TypeScript `EditorImageUploadResult`                        | `UploadedFileDTO`, and the TypeScript `UploadedFile` (`width` and `height` nullable) |
+| `Authorize{Property}For{Entity}UpdateAndThrow(id)` and `…InsertAndThrow()` for an upload          | `Authorize{Property}For{Entity}UploadAndThrow()`: the Insert or the Update permission |
+| `OnBefore{Property}BlobFor{Entity}UploadIsAuthorized(file, id)`                                   | `OnBefore{Property}BlobFor{Entity}UploadIsAuthorized(file)`                         |
+| The per-column byte hooks `OnBefore{Property}BlobFor{Entity}IsUploaded` and `OptimizeImageFor{Property}Of{Entity}` (WebP by default) | `MediaStoreOptions.UploadRule`, one rule for the whole app |
+| `ValidateImageFor{Property}Of{Entity}(stream, file, id)`                                          | `ValidateImageFor{Property}Of{Entity}(bytes)`, run on the bytes after the Upload rule |
+| `Helper.OptimizeUploadedImage`, `Helper.OptimizeUploadedImageWithDimensions`                      | `MediaStoreOptions.UploadRule`                                                      |
+| The `objectId` input of `spiderly-file`, `spiderly-editor` and `spiderly-markdown`                | The `name` input                                                                    |
+
+### `_tmp` staging and the move to the entity path
+
+| Removed (20.x)                                                                                              | Replaced by (21.0)                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `_tmp` staging: a new row's upload under `_tmp/`, and a storage lifecycle rule that deleted it               | The final address at upload, and the [nightly sweep](/docs/file-storage/media-store#the-nightly-sweep) of each upload no save used |
+| The move to the entity path on save (`IFileManager.MoveBlobToEntityPathAsync`)                               | None. The save writes the address the upload answered, and [checks it](/docs/file-storage/lifecycle-and-cleanup#the-saves-file-step) |
+| `IFileManager.DeleteNonActiveBlobs`, `IFileManager.DeleteNonActiveEditorImages`, `AmazonS3Extensions.DeleteEntityBlobsExceptAsync` | The save's delete of a replaced or deleted row's file that nobody holds, and the nightly sweep. Nothing lists a bucket. |
+| `BlobKeyConventions.BuildKey`, `BuildFileSegment`, `IsStagingObjectId`, `IsStagingKey`, `TryBuildPromotedKey(Async)`, `StagingSegment` | `BlobKeyConventions.BuildContentKey` and `BlobKeyConventions.IsRetiredStagingKey` |
+
+A save refuses an address under a `_tmp/` folder with "The upload expired. Upload the file again." (`FileAddressIsStaged`). So a form that was open during your deploy fails clearly. When your bucket has a lifecycle rule for `_tmp/`, you can delete the rule once those forms are gone.
+
+### Storage adapters and keys
+
+| Removed (20.x)                                                                     | Replaced by (21.0)                                                              |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `IFileManager.UploadFileAsync`                                                     | `IMediaStore.PutAsync` for a file a row holds, or `IFileManager.PutAsync` for a file no row holds |
+| `BlobKeyOptions.UniquenessSuffixLength`                                            | None. The content hash in the key names new bytes.                              |
+| The `BlobKeyOptions` parameter of the Disk, S3 public and S3 private storage service constructors | None                                                          |
+| `SaveFileStep.CheckAsync(storage, keyPrefix, …)`                                   | `SaveFileStep.CheckAsync(storage, …)`                                           |
+| `MediaStore<TUploadRecord>`                                                        | `MediaStore`, with `IUploadRecords` optional                                    |
+
+A custom storage adapter implements the new `IFileManager`: `PutAsync`, `AddressOf`, `KeyOf`, `ExistsAsync`, `DeleteAsync` and `GetFileDataAsync` ([Custom Adapters](/docs/file-storage/configuration#custom-adapters)).
+
+## 4. A one-request create
+
+In 20.x, an action that created a row with its file uploaded under `_tmp`, saved, moved the file and saved again. In 21.0, the action calls the generated upload and then the generated save, and nothing moves. [A One-request Create](/docs/file-storage/media-store#a-one-request-create) shows it.
+
+## Checklist
+
+- [ ] Update each Spiderly NuGet package and the `spiderly` npm package to `21.0.0`, and rebuild.
+- [ ] Each client of an upload sends `name`, and reads `url` from the answer object.
+- [ ] Register the media store with your Upload record, holders function, size limits, waits and Upload rule. Add the migration.
+- [ ] Move the work of each `OnBefore…IsUploaded` and `OptimizeImageFor…` override into the Upload rule.
+- [ ] Replace each removed API in the tables above.
+- [ ] Fix each [SPIDERLY034](/docs/build-diagnostics/file-storage#spiderly034): a column that accepts a picture format the image reader cannot read.

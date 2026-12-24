@@ -1,11 +1,11 @@
 ---
 title: File Storage
-description: Configure file uploads in Spiderly — built-in storage adapters, custom adapters, validation, processing hooks, and automatic cleanup.
+description: Configure file uploads in Spiderly — storage adapters, validation, the media store, the Upload rule, and the nightly sweep.
 ---
 
 ## Overview
 
-Spiderly's file-storage model is **per-property**: every blob property on an entity declares its storage adapter via a `StorageAttribute` subclass. The source generator emits the upload pipeline (controller endpoint, validation, optimization hooks, save-time cleanup) and resolves the right `IFileManager` adapter from DI for that property only — there is no global storage registration.
+Spiderly's file-storage model is **per-property**: every blob property on an entity declares its storage adapter via a `StorageAttribute` subclass. The source generator emits the upload pipeline (controller endpoint, validation, the put through the media store, the save's file step) and resolves the right `IFileManager` adapter from DI for that property only — there is no global storage registration.
 
 ## Built-in Adapters
 
@@ -33,7 +33,7 @@ The steps of the generated upload endpoint, its dry run, its rate limit and its 
 
 ## File Processing Hooks
 
-The hooks that change or name a file before Spiderly stores it, with examples. Read it on [Upload Pipeline](/docs/file-storage/upload-pipeline#file-processing-hooks).
+The hooks of a generated upload: a check before the authorization, and the column's own check of a picture. Read it on [Upload Pipeline](/docs/file-storage/upload-pipeline#file-processing-hooks).
 
 ## Displaying Files
 
@@ -45,4 +45,12 @@ The key prefix, the upload's name, the content hash, the naming policy and the f
 
 ## Storage Lifecycle and Orphan Cleanup
 
-The staging prefix on insert, the cleanup on update, and how to keep replaced files. Read it on [Lifecycle and Cleanup](/docs/file-storage/lifecycle-and-cleanup#storage-lifecycle-and-orphan-cleanup).
+The final address of an upload, the save's file step, the delete of a replaced file, and how to keep replaced files. Read it on [Lifecycle and Cleanup](/docs/file-storage/lifecycle-and-cleanup#storage-lifecycle-and-orphan-cleanup).
+
+## Media Store
+
+Put and its answer, the Upload rule, the Upload record, the holders function, the size limits, the nightly sweep and the plain put. Read it on [Media Store](/docs/file-storage/media-store#media-store).
+
+## A One-request Create
+
+A form posts a row and its file in one request. Read it on [Media Store](/docs/file-storage/media-store#a-one-request-create).

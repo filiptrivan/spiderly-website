@@ -49,7 +49,7 @@ services.AddSpiderly<ApplicationDbContext>(configuration, spiderly =>
 app.SpiderlyUseMediaSweepRecurringJob(); // the nightly sweep, at 03:00 UTC
 ```
 
-Spiderly holds no default for these values. Without a size limit, Put refuses no size. Without an Upload rule, the bytes stay as they are. A bucket without a wait gets no sweep. An app that does not call `AddMediaStore` still uploads, with no Upload record and no sweep job, so nothing deletes a file that no save used.
+The app gives the size limits (`MaxImagePixels`, `MaxImageBytes`), the wait of each bucket and the Upload rule. Spiderly holds no default for these values. Without a size limit, Put refuses no size. A column's `[MaxFileSize]` still limits the generated upload of that column ([configuration](/docs/file-storage/configuration#file-validation-attributes)). Without an Upload rule, the bytes stay as they are. A bucket without a wait gets no sweep. An app that does not call `AddMediaStore` still uploads, with no Upload record and no sweep job, so nothing deletes a file that no save used.
 
 ### Put
 
@@ -95,3 +95,50 @@ For each bucket with a wait, the sweep reads each pending Upload record older th
 ### The plain put
 
 `IFileManager.PutAsync(key, content)` puts bytes at a key you give. It runs no Upload rule and writes no Upload record, so the sweep never deletes the file. Use it for a file that no row holds, such as a picture in a sent email.
+
+## A One-request Create
+
+A form can post a row and its file together, in one multipart request. Write your own action for it. The action calls the generated upload of the column, then the generated save:
+
+```csharp
+[SpiderlyController]
+[ApiController]
+[Route("/api/JobApplication/[action]")]
+public class JobApplicationController : JobApplicationBaseController
+{
+    private readonly JobApplicationService _jobApplicationService;
+
+    public JobApplicationController(
+        IApplicationDbContext context,
+        IServiceProvider serviceProvider,
+        IStringLocalizer localizer,
+        JobApplicationService jobApplicationService
+    ) : base(context, serviceProvider, localizer)
+    {
+        _jobApplicationService = jobApplicationService;
+    }
+
+    [HttpPost]
+    [AllowAnonymous]
+    public async Task<JobApplicationMainUIFormDTO> Apply([FromForm] string email, IFormFile resume)
+    {
+        // 1. The media store puts the file at its final address, with a pending Upload record.
+        UploadedFileDTO file = await _jobApplicationService.UploadResumeUrlForJobApplication(resume, name: null, authorize: false);
+
+        // 2. The save writes the row with that address, and marks the address used.
+        return await _jobApplicationService.SaveJobApplicationAndReturnMainUIFormDTO(
+            new JobApplicationSaveBodyDTO
+            {
+                JobApplicationDTO = new JobApplicationDTO { Email = email, ResumeUrl = file.Url },
+            },
+            authorizeUpdate: false,
+            authorizeInsert: false);
+    }
+}
+```
+
+The upload runs every check of the column: the file attributes, the size limits, the Upload rule and the column's own check. The save then runs its own validation and its file step. A refusal of either answers 422, as the generated endpoints do.
+
+No step moves a file, so no second save is needed. Put writes the Upload record in a scope of its own, so the record outlives a failed save. A failed save leaves the record pending, and the [nightly sweep](#the-nightly-sweep) deletes the file after its bucket's wait. The column keeps the admin's file control, its validation and its cleanup.
+
+`name: null` gives the key the content hash alone. Use it for a private file, so that its address holds no personal text.
