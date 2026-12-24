@@ -1,32 +1,20 @@
 ---
 title: Lifecycle and Cleanup
-description: How a stored file moves from staging to its permanent key, how a save checks a changed address, and how a save or a delete deletes the files nobody holds.
+description: How a save checks a changed address, how a save or a delete deletes the files nobody holds, and how the nightly sweep deletes an upload no save used.
 ---
 
 ## Storage Lifecycle and Orphan Cleanup
 
-### Insert flow — staging prefix
+### An upload is final
 
-When a user uploads a file for an entity that doesn't exist yet (insert), the entity ID is `0`. Spiderly routes these uploads to a temporary staging prefix:
-
-```
-{KeyPrefix}/_tmp/{UploadGuid}/{BlobGuid}.{ext}
-```
-
-Once the entity is saved and has a real ID, the generated save code calls `IFileManager.MoveBlobToEntityPathAsync(...)`, which copies the blob to its permanent key (`{KeyPrefix}/{realId}/{FileSegment}.{ext}` — this is where the [descriptive name](/docs/file-storage/storage-keys#descriptive-file-names--the-getblobdescriptivename-hook) is applied, since no trusted entity existed at upload time), deletes the staging source, and updates the DB column. The client never sees the staged path.
-
-<Callout>
-  Configure a storage lifecycle rule to auto-expire objects under the `_tmp/` prefix after 7 days
-  (S3/R2 lifecycle rule, etc.). This cleans up uploads that were abandoned before the entity was
-  saved — no cron needed.
-</Callout>
+An upload puts its file at its final address, for a new row and an existing one alike: no `_tmp/` staging, no move on save ([upload pipeline](/docs/file-storage/upload-pipeline)). A file that no save writes stays pending in its [Upload record](/docs/file-storage/media-store), and the nightly sweep deletes it after its bucket's wait. No storage lifecycle rule is needed.
 
 ### The save's file step
 
 The generated save checks each blob column whose address changes, before it writes the row. A dry run (`DryRunSave{Entity}Async`) runs the same check and writes nothing.
 
-1. An address under the column's `_tmp/` prefix passes. The save moves it to its row's path, as above. This lasts while the generated upload stages a new row's file there; Spiderly 21 refuses such an address with "upload again".
-2. Any other address must be on the column's storage host (`IFileManager.KeyOf`). The save refuses an address on another host with a 422 at the column's field.
+1. An address must be on the column's storage host (`IFileManager.KeyOf`). The save refuses an address on another host with a 422 at the column's field.
+2. An address under a `_tmp/` folder, which Spiderly before 21 staged a new row's upload in, is refused with "The upload expired. Upload the file again." (`FileAddressIsStaged`), a 422 at the column's field.
 3. An address with an [Upload record](/docs/file-storage/media-store) passes. An address without one, such as an old address or a copy of another row's address, must answer a HEAD (`IFileManager.ExistsAsync`). The save refuses a missing file with a 422.
 
 In its transaction, the save then marks each written address used in its Upload record. In an editor column, it marks each image address of the stored HTML that is on the storage host. It gives these no host check and no HEAD. An app that registers no Upload record marks nothing.

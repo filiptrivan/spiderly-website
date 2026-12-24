@@ -7,7 +7,7 @@ description: Put a file at its final address with an Upload record, pass every u
 
 The media store is the one way to put a file that a row holds. `IMediaStore.PutAsync` takes the bytes and the column, and answers the address, the width and the height. The address is final: a save writes it and moves nothing.
 
-The generated upload does not use the media store yet. Until it does, call it from your own code.
+The generated upload (`Upload{Property}For{Entity}`, `Upload{Property}ImageFor{Entity}`) puts through it, and the generated `AddEntityServices` of an app with a blob column registers it. Call it from your own code for any other file a row holds.
 
 ### Register it
 
@@ -49,7 +49,7 @@ services.AddSpiderly<ApplicationDbContext>(configuration, spiderly =>
 app.SpiderlyUseMediaSweepRecurringJob(); // the nightly sweep, at 03:00 UTC
 ```
 
-Spiderly holds no default for these values. Without a size limit, Put refuses no size. Without an Upload rule, the bytes stay as they are. A bucket without a wait gets no sweep. An app that registers no Upload record gets no sweep job.
+Spiderly holds no default for these values. Without a size limit, Put refuses no size. Without an Upload rule, the bytes stay as they are. A bucket without a wait gets no sweep. An app that does not call `AddMediaStore` still uploads, with no Upload record and no sweep job, so nothing deletes a file that no save used.
 
 ### Put
 
@@ -66,11 +66,12 @@ Put does these steps in order:
 1. It reads a raster picture's pixels and bytes from its header, with no decode. A picture over a limit gets a 422 at `/file` that names the limit. The rule does not run.
 2. It runs the Upload rule. A refusal gets a 422 at `/file`, and nothing is put.
 3. It checks the limits again, because a conversion can make a file larger.
-4. It makes the key: `{prefix}/{slug of name}-{16 hex of the SHA-256}.{ext}`, or `{prefix}/{16 hex}.{ext}` without a name. The slug uses the [slug options](/docs/file-storage/storage-keys). The extension comes from the stored format, never from a file name.
-5. It puts the file once. When the key exists, it does not put it again.
-6. It writes a pending Upload record. A second Put of the same address does not change the record.
+4. It runs the column's own check (`MediaColumn.Check`, the generated `ValidateImageFor{Property}Of{Entity}`) on the stored bytes. A `BusinessException` or an `ImageRefusedException` gets a 422 at `/file`. So does a raster picture whose header the image reader cannot read.
+5. It makes the key: `{prefix}/{slug of name}-{16 hex of the SHA-256}.{ext}`, or `{prefix}/{16 hex}.{ext}` without a name. The slug uses the [slug options](/docs/file-storage/storage-keys). The extension comes from the stored format, never from a file name.
+6. It puts the file once. When the key exists, it does not put it again.
+7. It writes a pending Upload record. A second Put of the same address does not change the record.
 
-The width and the height are null for a file that is no image.
+The width and the height are null for a file that is no picture. `IMediaStore.DryRunPutAsync` runs steps 1 to 5 and answers the same address, the width and the height, and puts nothing.
 
 ### The Upload rule
 
