@@ -1,5 +1,13 @@
 {
+  "installs": "npm ci",
   "checks": [
+    {
+      "name": "types",
+      "fast": true,
+      "command": "{ test -x node_modules/.bin/tsc || npm ci --no-audit --no-fund; } && npx --no-install fumadocs-mdx && node \"$CI_WORKFLOWS/failing-items/run.mjs\" -- npx --no-install tsc --noEmit --pretty false",
+      "ciWorkflows": true,
+      "reaches": ["^(src|content)/", "^(package\\.json|package-lock\\.json|tsconfig\\.json|source\\.config\\.ts|next\\.config\\.mjs)$"]
+    },
     {
       "name": "script tests",
       "fast": true,
