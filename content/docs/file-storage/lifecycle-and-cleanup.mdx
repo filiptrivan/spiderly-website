@@ -1,6 +1,6 @@
 ---
 title: Lifecycle and Cleanup
-description: How a stored file moves from staging to its permanent key, and how a save deletes the files it replaces.
+description: How a stored file moves from staging to its permanent key, how a save checks a changed address, and how a save or a delete deletes the files nobody holds.
 ---
 
 ## Storage Lifecycle and Orphan Cleanup
@@ -21,20 +21,25 @@ Once the entity is saved and has a real ID, the generated save code calls `IFile
   saved — no cron needed.
 </Callout>
 
-### Update flow — replace and clean
+### The save's file step
 
-When a user replaces a file on an existing entity:
+The generated save checks each blob column whose address changes, before it writes the row. A dry run (`DryRunSave{Entity}Async`) runs the same check and writes nothing.
 
-1. User uploads a new file → new key/URL is returned
-2. User saves the entity with the new key/URL
-3. After `SaveChangesAsync()`, the generated code calls `DeleteNonActiveBlobs()` on the storage adapter
-4. The adapter lists all files under `{KeyPrefix}/{id}/` and deletes everything except the active file
+1. An address under the column's `_tmp/` prefix passes. The save moves it to its row's path, as above. This lasts while the generated upload stages a new row's file there; Spiderly 21 refuses such an address with "upload again".
+2. Any other address must be on the column's storage host (`IFileManager.KeyOf`). The save refuses an address on another host with a 422 at the column's field.
+3. An address with an [Upload record](/docs/file-storage/media-store) passes. An address without one, such as an old address or a copy of another row's address, must answer a HEAD (`IFileManager.ExistsAsync`). The save refuses a missing file with a 422.
 
-This design is intentional — files are uploaded **before** the entity is saved (so the upload endpoint works independently). Cleanup only happens at save time, which means refreshing the page without saving won't lose the old file.
+In its transaction, the save then marks each written address used in its Upload record. In an editor column, it marks each image address of the stored HTML that is on the storage host. It gives these no host check and no HEAD. An app that registers no Upload record marks nothing.
+
+### Replace and delete — after the commit
+
+After the commit, the save deletes the file it replaced, with its Upload record. A row delete (`Delete{Entity}`, `Delete{Entity}List`) deletes each file of the row in the same way. A rollback deletes nothing.
+
+Each delete first asks the holders function (`IMediaAddressHolders`). It keeps a file whose address another row holds. Spiderly generates the default holders function, `MediaAddressHoldersGenerated`, as a check over every blob column of the app, so a new blob column joins it with no code. `spiderly.AddMediaStore<TUploadRecord, TAddressHolders>()` replaces it with the app's own function, which may call it. The save never reads an editor column's HTML to decide a delete, and never lists a bucket.
 
 ### Opting out — `[RetainReplacedBlobs]`
 
-Save-time cleanup assumes the entity is the only holder of the blob's URL. When copies of the URL outlive the entity's current value — order-line snapshots, sent emails, exports — deleting the replaced bytes breaks those historical references. Put `[RetainReplacedBlobs]` on the property to keep every replaced blob:
+The holders function sees only the rows of the database. When copies of the URL outlive the entity's current value — order-line snapshots, sent emails, exports — deleting the replaced bytes breaks those historical references. Put `[RetainReplacedBlobs]` on the property to keep every replaced blob, and each file of a deleted row:
 
 ```csharp
 [S3PublicStorage(KeyPrefix = "products")]

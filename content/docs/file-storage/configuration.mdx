@@ -184,6 +184,11 @@ Spiderly ships only the three adapters above. Other backends (Cloudinary, Azure 
 ```csharp
 public class CloudinaryStorageService : IFileManager
 {
+    public Task<string> PutAsync(string key, Stream content) { /* impl */ }
+    public string AddressOf(string key)                  { /* impl */ }
+    public string? KeyOf(string address)                 { /* null for an address on another host */ }
+    public Task<bool> ExistsAsync(string key)            { /* one HEAD */ }
+    public Task DeleteAsync(string address)              { /* impl */ }
     public Task<string> UploadFileAsync(...)             { /* impl */ }
     public Task DeleteNonActiveBlobs(...)                { /* impl */ }
     public Task<string> GetFileDataAsync(string key)     { /* impl */ }
