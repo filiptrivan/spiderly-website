@@ -11,21 +11,36 @@ The generated upload (`Upload{Property}For{Entity}`, `Upload{Property}ImageFor{E
 
 ### Register it
 
-Your app declares the **Upload record** entity and the **holders function**, and registers both in one call:
+Your app declares the **Upload record** entity and the **holders function**, and registers both in one call. `spiderly init` scaffolds the Upload record in `Backend\{YourAppName}.Business\Entities\UploadRecord.cs`. An older app adds it by hand:
 
 ```csharp
 [SpiderlyEntity]
+[Index(nameof(Address), IsUnique = true)]
 public class UploadRecord : BusinessObject<long>, IUploadRecord
 {
+    [Required]
     [StringLength(1000, MinimumLength = 1)]
-    public string Address { get; set; } // give it a unique index
-    public string Hash { get; set; }
-    public string Bucket { get; set; }
-    public long? UploadedBy { get; set; }
-    public DateTime UploadedAt { get; set; }
-    public UploadStatusCodes Status { get; set; }
-}
+    public string Address { get; set; } = null!;
 
+    [Required]
+    [StringLength(64, MinimumLength = 64)]
+    public string Hash { get; set; } = null!;
+
+    [Required]
+    [StringLength(100, MinimumLength = 1)]
+    public string Bucket { get; set; } = null!;
+
+    public long? UploadedBy { get; set; }
+
+    [Required]
+    public DateTime UploadedAt { get; set; }
+
+    [Required]
+    public UploadStatusCodes Status { get; set; } // Spiderly.Shared.Media
+}
+```
+
+```csharp
 public sealed class AddressHolders(IApplicationDbContext context) : IMediaAddressHolders
 {
     public Task<bool> IsHeldAsync(string address, CancellationToken cancellationToken) =>

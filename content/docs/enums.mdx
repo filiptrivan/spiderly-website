@@ -155,6 +155,7 @@ public class Order : BusinessObject<long>
 - The Angular form renders `Status` as a dropdown whose options are populated **client-side from the generated TypeScript enum** — no lookup table, no M2O navigation, and no API round-trip. Alongside each enum, the generator emits a `get{Enum}NamebookList(translocoService)` builder in `enums.generated.ts`, and the form binds the dropdown to it.
 - `IsManyToOneType` short-circuits for properties whose type is in the `[SpiderlyEnum]` registry, so the generators that would otherwise emit FK plumbing skip it for these properties.
 - `[SpiderlyEnum]` is the single source of truth — the type does **not** need to follow the `...Codes` naming convention to be recognized.
+- The enum may live in a referenced assembly, for example Spiderly's own `Spiderly.Shared.Media.UploadStatusCodes`. It needs `[SpiderlyEnum]` there too. The generated C# names it through a `using` alias, and `enums.generated.ts` declares it when an entity of your app uses it.
 - This applies to real `enum` types only. A [class-based enum](#class-based-enums) (a `static class` of string constants) can't be used as a property type, so it can't drive a dropdown — use an `enum` for dropdown fields.
 
 Use this pattern when the set of values is fixed at compile time and you don't need per-row metadata. For values that need labels, ordering, or admin-managed lifetimes, keep the lookup-table pattern with `ReadonlyObject<T>`.
