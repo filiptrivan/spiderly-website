@@ -1,0 +1,146 @@
+---
+title: Media Store
+description: Put a file at its final address with an Upload record, pass every upload through one Upload rule, and let a nightly sweep delete the uploads that no save used.
+---
+
+## Media Store
+
+The media store is the one way to put a file that a row holds. `IMediaStore.PutAsync` takes the bytes and the column, and answers the address, the width and the height. The address is final: a save writes it and moves nothing.
+
+The generated upload (`Upload{Property}For{Entity}`, `Upload{Property}ImageFor{Entity}`) puts through it, and the generated `AddEntityServices` of an app with a blob column registers it. Call it from your own code for any other file a row holds.
+
+### Register it
+
+Your app declares the **Upload record** entity and the **holders function**, and registers both in one call:
+
+```csharp
+[SpiderlyEntity]
+public class UploadRecord : BusinessObject<long>, IUploadRecord
+{
+    [StringLength(1000, MinimumLength = 1)]
+    public string Address { get; set; } // give it a unique index
+    public string Hash { get; set; }
+    public string Bucket { get; set; }
+    public long? UploadedBy { get; set; }
+    public DateTime UploadedAt { get; set; }
+    public UploadStatusCodes Status { get; set; }
+}
+
+public sealed class AddressHolders(IApplicationDbContext context) : IMediaAddressHolders
+{
+    public Task<bool> IsHeldAsync(string address, CancellationToken cancellationToken) =>
+        context.DbSet<Brand>().AnyAsync(brand => brand.LogoUrl == address, cancellationToken);
+}
+```
+
+```csharp
+services.AddSpiderly<ApplicationDbContext>(configuration, spiderly =>
+{
+    spiderly.AddMediaStore<UploadRecord, AddressHolders>(media =>
+    {
+        media.MaxImagePixels = 64_000_000;
+        media.MaxImageBytes = 16_000_000;
+        media.SetWait<S3PublicStorageService>(TimeSpan.FromDays(30));
+        media.SetWait<S3PrivateStorageService>(TimeSpan.FromHours(24));
+        media.UploadRule = MyUploadRule.RunAsync;
+    });
+});
+
+app.SpiderlyUseMediaSweepRecurringJob(); // the nightly sweep, at 03:00 UTC
+```
+
+The app gives the size limits (`MaxImagePixels`, `MaxImageBytes`), the wait of each bucket and the Upload rule. Spiderly holds no default for these values. Without a size limit, Put refuses no size. A column's `[MaxFileSize]` still limits the generated upload of that column ([configuration](/docs/file-storage/configuration#file-validation-attributes)). Without an Upload rule, the bytes stay as they are. A bucket without a wait gets no sweep. An app that does not call `AddMediaStore` still uploads, with no Upload record and no sweep job, so nothing deletes a file that no save used.
+
+### Put
+
+```csharp
+StoredMedia stored = await mediaStore.PutAsync(
+    bytes,
+    new MediaColumn("brands", typeof(S3PublicStorageService), ["image/*"]),
+    name: "Cordless drill");
+// stored.Address: https://media.example.com/brands/cordless-drill-3f9a21c40b7d8e15.jpg
+```
+
+Put does these steps in order:
+
+1. It reads a raster picture's pixels and bytes from its header, with no decode. A picture over a limit gets a 422 at `/file` that names the limit. The rule does not run.
+2. It runs the Upload rule. A refusal gets a 422 at `/file`, and nothing is put.
+3. It checks the limits again, because a conversion can make a file larger.
+4. It runs the column's own check (`MediaColumn.Check`, the generated `ValidateImageFor{Property}Of{Entity}`) on the stored bytes. A `BusinessException` or an `ImageRefusedException` gets a 422 at `/file`. So does a raster picture whose header the image reader cannot read.
+5. It makes the key: `{prefix}/{slug of name}-{16 hex of the SHA-256}.{ext}`, or `{prefix}/{16 hex}.{ext}` without a name. The slug uses the [slug options](/docs/file-storage/storage-keys). The extension comes from the stored format, never from a file name.
+6. It puts the file once. When the key exists, it does not put it again.
+7. It writes a pending Upload record. A second Put of the same address does not change the record.
+
+The width and the height are null for a file that is no picture. `IMediaStore.DryRunPutAsync` runs steps 1 to 5 and answers the same address, the width and the height, and puts nothing.
+
+### The Upload rule
+
+The Upload rule is one function for the whole app. It gets the bytes, the column's accepted types and the target format. It answers the bytes and their media type, or a refusal:
+
+```csharp
+public static Task<UploadRuleResult> RunAsync(UploadRuleInput input, CancellationToken cancellationToken)
+{
+    // An ImageRefusedException from the rule is a 422 at /file too.
+    ImageFormat format = ImageReader.DetectFormat(input.Bytes);
+    return Task.FromResult(format == ImageFormat.Bmp
+        ? UploadRuleResult.Refuse($"Send one of: {string.Join(", ", input.AcceptedFileTypes)}.")
+        : UploadRuleResult.Store(input.Bytes, format.MimeType));
+}
+```
+
+### The nightly sweep
+
+For each bucket with a wait, the sweep reads each pending Upload record older than the wait. It asks the holders function first. A held address becomes used. The sweep deletes any other file with its record. It never lists a bucket.
+
+### The plain put
+
+`IFileManager.PutAsync(key, content)` puts bytes at a key you give. It runs no Upload rule and writes no Upload record, so the sweep never deletes the file. Use it for a file that no row holds, such as a picture in a sent email.
+
+## A One-request Create
+
+A form can post a row and its file together, in one multipart request. Write your own action for it. The action calls the generated upload of the column, then the generated save:
+
+```csharp
+[SpiderlyController]
+[ApiController]
+[Route("/api/JobApplication/[action]")]
+public class JobApplicationController : JobApplicationBaseController
+{
+    private readonly JobApplicationService _jobApplicationService;
+
+    public JobApplicationController(
+        IApplicationDbContext context,
+        IServiceProvider serviceProvider,
+        IStringLocalizer localizer,
+        JobApplicationService jobApplicationService
+    ) : base(context, serviceProvider, localizer)
+    {
+        _jobApplicationService = jobApplicationService;
+    }
+
+    [HttpPost]
+    [AllowAnonymous]
+    [EnableRateLimiting(SpiderlyRateLimitPolicies.BlobUpload)] // as on each generated upload
+    [RequestSizeLimit(11_000_000)] // the column's [MaxFileSize] of 10 MB, and 1 MB for the form
+    public async Task<JobApplicationMainUIFormDTO> Apply([FromForm] string email, [FromForm] IFormFile resume)
+    {
+        // 1. The media store puts the file at its final address, with a pending Upload record.
+        UploadedFileDTO file = await _jobApplicationService.UploadResumeUrlForJobApplication(resume, name: null, authorize: false);
+
+        // 2. The save writes the row with that address, and marks the address used.
+        return await _jobApplicationService.SaveJobApplicationAndReturnMainUIFormDTO(
+            new JobApplicationSaveBodyDTO
+            {
+                JobApplicationDTO = new JobApplicationDTO { Email = email, ResumeUrl = file.Url },
+            },
+            authorizeUpdate: false,
+            authorizeInsert: false);
+    }
+}
+```
+
+The upload runs every check of the column. These are the file attributes, the size limits, the Upload rule and the column's own check. The save then runs its validation and its file step. A refusal of either answers 422, as the generated endpoints do. Your action gives itself the rate limit and the request size limit of a generated upload endpoint.
+
+No step moves a file, so the action saves once. Put writes the Upload record in a scope of its own, so the record outlives a failed save. A failed save leaves the record pending, and the [nightly sweep](#the-nightly-sweep) deletes the file after its bucket's wait. The column keeps the admin's file control, its validation and its cleanup.
+
+`name: null` gives the key the content hash alone. Use it for a private file, so that its address holds no personal text.

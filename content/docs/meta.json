@@ -2,6 +2,7 @@
   "title": "Documentation",
   "pages": [
     "getting-started",
+    "upgrading-to-21",
     "upgrading-to-20",
     "database-providers",
     "architecture",

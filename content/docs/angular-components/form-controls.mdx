@@ -218,18 +218,18 @@ Rich text editor (Quill-based) with optional image upload.
 
 | Input | Type | Default | Description |
 |-------|------|---------|-------------|
-| `uploadImageMethod` | `(formData: FormData) => Observable<EditorImageUploadResult>` | — | Callback for uploading images; the returned `{ url, width, height }` is used to insert an `<img>` with explicit dimensions so the consuming page can render without layout shift |
-| `objectId` | `number` | `0` | ID prepended to the filename when uploading images |
+| `uploadImageMethod` | `(formData: FormData) => Observable<UploadedFile>` | — | Callback for uploading images; the returned `{ url, width, height }` is used to insert an `<img>` with explicit dimensions so the consuming page can render without layout shift |
+| `name` | `string \| null` | `null` | The form's display name, sent as the upload's `name` so the image's address is readable |
 
 ```html
 <spiderly-editor
   [control]="form.getControl('content')"
   [uploadImageMethod]="uploadImage"
-  [objectId]="entityId"
+  [name]="form.getControl('title').value"
 ></spiderly-editor>
 ```
 
-The generated `UploadXImageForY` endpoint on the backend returns an `EditorImageUploadResultDTO` (`Spiderly.Shared.DTO`). The image is WebP-encoded via `Helper.OptimizeImageWithDimensions`, and its post-resize dimensions are written onto the inserted `<img>` tag so storefront renderers can hand them to `next/image` (or equivalent) without re-probing the asset.
+The generated `UploadXImageForY` endpoint on the backend returns an `UploadedFileDTO` (`Spiderly.Shared.DTO`): the stored image's address and its dimensions, which are written onto the inserted `<img>` tag so storefront renderers can hand them to `next/image` (or equivalent) without re-probing the asset. The image passes the app's Upload rule ([upload pipeline](/docs/file-storage/upload-pipeline)).
 
 ## spiderly-markdown
 
@@ -237,14 +237,14 @@ Markdown editor: a plain textarea (Write tab) with a live rendered Preview tab. 
 
 | Input | Type | Default | Description |
 |-------|------|---------|-------------|
-| `uploadImageMethod` | `(formData: FormData) => Observable<EditorImageUploadResult>` | — | Callback for uploading pasted images; the returned `url` is inserted as a standard `![](url)` Markdown link |
-| `objectId` | `number` | `0` | ID prepended to the filename when uploading images |
+| `uploadImageMethod` | `(formData: FormData) => Observable<UploadedFile>` | — | Callback for uploading pasted images; the returned `url` is inserted as a standard `![](url)` Markdown link |
+| `name` | `string \| null` | `null` | The form's display name, sent as the upload's `name` so the image's address is readable |
 
 ```html
 <spiderly-markdown
   [control]="form.getControl('readme')"
   [uploadImageMethod]="uploadImage"
-  [objectId]="entityId"
+  [name]="form.getControl('title').value"
 ></spiderly-markdown>
 ```
 
@@ -267,7 +267,7 @@ File upload with validation. A file outside `acceptedFileTypes` or over `maxFile
 | `imageWidth` | `number` | `0` | Expected image width in pixels (0 = no constraint) |
 | `imageHeight` | `number` | `0` | Expected image height in pixels (0 = no constraint) |
 | `multiple` | `boolean` | `false` | Allow selecting multiple files |
-| `objectId` | `number` | — | ID prepended to the uploaded filename |
+| `name` | `string \| null` | `null` | The form's display name, sent as the upload's `name` so the file's address is readable |
 | `fileData` | `string` | — | Existing file data for pre-populating (base64 payload or full public URL) |
 | `isUrlFileData` | `boolean` | `true` | `true` when `fileData` is a public URL (S3 public CDN, etc.); `false` when it is a base64 payload |
 
@@ -276,12 +276,12 @@ File upload with validation. A file outside `acceptedFileTypes` or over `maxFile
 | `onFileSelected` | `SpiderlyFileSelectEvent` | Fires when a file is selected |
 | `onFileRemoved` | `null` | Fires when the file is removed |
 
-`SpiderlyFileSelectEvent` contains: `file` (File), `formData` (FormData ready to POST), `width` and `height` (for images).
+`SpiderlyFileSelectEvent` contains: `file` (File), `formData` (FormData ready to POST: the file, and `name` when set), `width` and `height` (for images). The generated upload sets the answer's `url` as the control's value; with `isUrlFileData`, the control then shows the stored file from that URL.
 
 ```html
 <spiderly-file
   [control]="form.getControl('profilePicture')"
-  [objectId]="entityId"
+  [name]="form.getControl('fullName').value"
   [acceptedFileTypes]="['image/*']"
   [maxFileSize]="5000000"
   [imageWidth]="200"

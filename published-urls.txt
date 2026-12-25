@@ -24,6 +24,11 @@
 /docs/backend-customization/transactions-exceptions-and-clock
 /docs/background-jobs
 /docs/build-diagnostics
+/docs/build-diagnostics/controllers
+/docs/build-diagnostics/entities
+/docs/build-diagnostics/file-storage
+/docs/build-diagnostics/generators
+/docs/build-diagnostics/relationships
 /docs/claude-code
 /docs/cli-reference
 /docs/database-providers
@@ -37,6 +42,7 @@
 /docs/file-storage/configuration
 /docs/file-storage/displaying-files
 /docs/file-storage/lifecycle-and-cleanup
+/docs/file-storage/media-store
 /docs/file-storage/storage-keys
 /docs/file-storage/upload-pipeline
 /docs/filtering-and-pagination
@@ -51,5 +57,6 @@
 /docs/translation
 /docs/ui-customization
 /docs/upgrading-to-20
+/docs/upgrading-to-21
 /docs/validation
 /playground

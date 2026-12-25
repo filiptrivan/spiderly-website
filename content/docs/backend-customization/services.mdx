@@ -84,10 +84,8 @@ protected override async Task OnAfterGetProductMainUIFormDTO(
 
 ### Blob/File Processing Hooks
 
-- `OnBefore{Property}BlobFor{Entity}UploadIsAuthorized()` - Custom authorization for file uploads
-- `OnBefore{Property}BlobFor{Entity}IsUploaded()` - Process files before storage
-- `ValidateImageFor{Property}Of{Entity}()` - Custom image dimension validation
-- `OptimizeImageFor{Property}Of{Entity}()` - Custom image optimization
+- `OnBefore{Property}BlobFor{Entity}UploadIsAuthorized(file)` - Custom checks before a file upload is authorized
+- `ValidateImageFor{Property}Of{Entity}(bytes)` - The column's own check of a raster picture, after the app's Upload rule ([upload pipeline](/docs/file-storage/upload-pipeline))
 
 ### Query Hooks
 

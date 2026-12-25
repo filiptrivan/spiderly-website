@@ -67,7 +67,7 @@ These attributes add both server-side and client-side validation. See the [Valid
 
 | Attribute                                | Description                           | Default                                                                                                 |
 | ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `[AcceptedFileTypes("image/*", ".pdf")]` | Allowed MIME types or extensions      | **Required.** No default — build error [`SPIDERLY014`](/docs/build-diagnostics#spiderly014) if missing. |
+| `[AcceptedFileTypes("image/*", ".pdf")]` | Allowed MIME types or extensions      | **Required.** No default — build error [`SPIDERLY014`](/docs/build-diagnostics/file-storage#spiderly014) if missing. |
 | `[MaxFileSize(5_000_000)]`               | Max file size in bytes                | 20 MB                                                                                                   |
 | `[ImageWidth(800)]`                      | Required exact image width in pixels  | No validation                                                                                           |
 | `[ImageHeight(600)]`                     | Required exact image height in pixels | No validation                                                                                           |
@@ -152,7 +152,7 @@ The source generator emits `_deps.ServiceProvider.GetRequiredService<TConcrete>(
 
 ```csharp
 string url = await privateStorage.SignUploadUrlAsync(
-    key: "receipts/_tmp/3f2a.../receipt.jpg",
+    key: "receipts/3f2a.../receipt.jpg",
     contentType: "image/jpeg",
     contentLength: file.Size);
 ```
@@ -161,7 +161,7 @@ string url = await privateStorage.SignUploadUrlAsync(
 - It signs the `Content-Type` and the exact `Content-Length`. The bucket refuses a `PUT` with another type or another size.
 - A presigned `PUT` cannot carry a size range. Only a `POST` policy can, and Cloudflare R2 has none ([R2 presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/)).
 - Before you sign, check the size against your limit (`Helper.ValidateFileSize`), and the type against your allowed types. Then sign the size that the browser sends you.
-- The signed type is only the type the browser declares. After the `PUT`, read the file back and check its bytes (`Helper.ValidateFileSignature`). Then move it to its entity path (`MoveBlobToEntityPathAsync`).
+- The signed type is only the type the browser declares. After the `PUT`, read the file back and check its bytes (`Helper.ValidateFileSignature`) before a row holds the key.
 - The browser sends the file as the body, with the same `Content-Type`: `fetch(url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: file })`. The browser sets `Content-Length` itself.
 - The bucket's CORS rules must allow a `PUT` with the `Content-Type` header from your site's origin.
 
@@ -184,13 +184,16 @@ Spiderly ships only the three adapters above. Other backends (Cloudinary, Azure 
 ```csharp
 public class CloudinaryStorageService : IFileManager
 {
-    public Task<string> UploadFileAsync(...)             { /* impl */ }
-    public Task DeleteNonActiveBlobs(...)                { /* impl */ }
-    public Task<string> GetFileDataAsync(string key)     { /* impl */ }
-    public Task<string> MoveBlobToEntityPathAsync(...)   { /* impl */ }
-    public Task DeleteNonActiveEditorImages(...)         { /* impl */ }
+    public Task<string> PutAsync(string key, Stream content) { /* write the file at the key, answer AddressOf(key) */ }
+    public string AddressOf(string key)                      { /* the address a row stores */ }
+    public string? KeyOf(string address)                     { /* null for an address on another host */ }
+    public Task<bool> ExistsAsync(string key)                { /* one HEAD */ }
+    public Task DeleteAsync(string address)                  { /* one file; a missing file is no error */ }
+    public Task<string?> GetFileDataAsync(string key)        { /* the file's data; null for a missing file */ }
 }
 ```
+
+The adapter never lists a bucket. The [media store](/docs/file-storage/media-store) puts each file a row holds through `PutAsync`. The save's file step and the nightly sweep delete one address at a time.
 
 ### Step 2 — Subclass `StorageAttribute`
 

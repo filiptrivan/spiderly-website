@@ -7,76 +7,67 @@ description: The upload endpoint Spiderly generates for each blob property, and 
 
 ### Upload flow
 
-1. Client sends `POST /api/{Entity}/Upload{Property}For{Entity}` with the file
-2. `OnBefore{Property}BlobFor{Entity}UploadIsAuthorized()` hook runs
-3. Authorization check (insert vs update based on entity ID)
+1. Client sends `POST /api/{Entity}/Upload{Property}For{Entity}` as a multipart form: the `file`, and an optional `name`, such as the row's display name, for a readable address. The admin's file and editor controls send the form's display name.
+2. `OnBefore{Property}BlobFor{Entity}UploadIsAuthorized(file)` hook runs
+3. Authorization: the caller needs the Insert **or** the Update permission of the entity. An upload names no row, so it serves a new row and an existing one alike.
 4. File size validation — `[MaxFileSize]` if set, otherwise **20 MB default**
-5. MIME-type + content signature validation — `[AcceptedFileTypes]` is **required** on every blob property and must declare at least one MIME-typed value (e.g. `[AcceptedFileTypes("image/jpeg", "image/png", "image/webp", "image/avif")]`). If it is missing or contains only extension values, the source generator emits build error [`SPIDERLY014`](/docs/build-diagnostics#spiderly014). MIME entries match the declared `Content-Type` exactly, or by prefix for type wildcards (`"image/*"`); extension entries (`".pdf"` — leading dot) only widen the UI file picker, so always pair them with a MIME type. The content is then verified against the declared type: binary types by magic-byte inspection, and `image/svg+xml` (a text format with no magic bytes) structurally — the document must parse as XML with an `<svg>` root, and active content (script elements, `on*` event attributes, `javascript:` hrefs, `foreignObject`) is rejected. Spoofing the header does not bypass validation. A refusal of step 4 or 5 answers 422 `validation_failed`, with the specific localized message (`FileTypeNotAllowed`, `FileContentDoesNotMatchType`, `FileContainsActiveContent`, `FileIsEmpty`, `FileSizeExceeded`) in `fieldErrors` under `/file`, the JSON Pointer of the multipart field.
-6. `OnBefore{Property}BlobFor{Entity}IsUploaded()` hook runs — for raster images, this validates dimensions (`ValidateImageFor{Property}Of{Entity}`) and optimizes; SVG and non-image files pass through raw. The default `[ImageWidth]` and `[ImageHeight]` check also answers 422 under `/file`. So does the default optimize step. An image the reader cannot read gets the localized `ImageCannotBeRead` from both
-7. File is uploaded to the storage adapter resolved per the property's `[*Storage]` attribute
-8. The file identifier (key or URL) is returned to the client
+5. MIME-type + content signature validation — `[AcceptedFileTypes]` is **required** on every blob property and must declare at least one MIME-typed value (e.g. `[AcceptedFileTypes("image/jpeg", "image/png", "image/webp", "image/avif")]`). If it is missing or contains only extension values, the source generator emits build error [`SPIDERLY014`](/docs/build-diagnostics/file-storage#spiderly014). MIME entries match the declared `Content-Type` exactly, or by prefix for type wildcards (`"image/*"`); extension entries (`".pdf"` — leading dot) only widen the UI file picker, so always pair them with a MIME type. The content is then verified against the declared type: binary types by magic-byte inspection, and `image/svg+xml` (a text format with no magic bytes) structurally — the document must parse as XML with an `<svg>` root, and active content (script elements, `on*` event attributes, `javascript:` hrefs, `foreignObject`) is rejected. Spoofing the header does not bypass validation.
+6. The [media store](/docs/file-storage/media-store) puts the file (`IMediaStore.PutAsync`): the app's size limits, its Upload rule, the column's own check (`ValidateImageFor{Property}Of{Entity}`, for a raster picture), then the file at its final [key](/docs/file-storage/storage-keys).
+7. The upload answers `{ url, width, height }` (`UploadedFileDTO`). `width` and `height` are null for a file that is no picture. A save then writes `url` in the column, and moves nothing.
+
+The upload never reads the file's name: no row id and no extension come from it. Every refusal answers 422 `validation_failed`, with the localized message in `fieldErrors` under `/file`, the JSON Pointer of the multipart field: the file checks (`FileTypeNotAllowed`, `FileContentDoesNotMatchType`, `FileContainsActiveContent`, `FileIsEmpty`, `FileSizeExceeded`), a size limit, the Upload rule, the column's own check, and a raster picture the image reader cannot read. An image refusal never answers 500.
+
+```bash
+curl -X POST 'https://api.example.com/api/Product/UploadImageUrlForProduct' \
+  -F 'file=@photo.avif;type=image/avif' -F 'name=Cordless drill GSB 13 RE'
+# {"url":"https://cdn.example.com/products/cordless-drill-gsb-13-re-3f9a21c40b7e5d12.jpg","width":1200,"height":800}
+```
 
 ### Dry run
 
-Every generated upload takes `?dryRun=true` (default `false`). A dry run runs steps 1 to 5, then `ValidateImageFor{Property}Of{Entity}` for a raster image, and stops. It runs no `OnBefore…IsUploaded` hook, since an `OnBefore…` hook may write. It stores no file and writes no row. It answers 200 with an empty body (an editor image upload answers its width and height, with an empty `url`), or the 422 of the refused check under `/file`. A client checks a file with a dry run, and so never copies the server's file rules.
+Every generated upload takes `?dryRun=true` (default `false`). A dry run runs every step and every check above, then stops (`IMediaStore.DryRunPutAsync`): it puts no file and writes no Upload record. It answers 200 with the address, the width and the height a real upload of the same bytes and name gets, or the 422 of the refused check under `/file`. A client checks a file with a dry run, and so never copies the server's file rules.
 
 ```bash
-curl -X POST 'https://api.example.com/api/Product/UploadImageUrlForProduct?dryRun=true' -F 'file=@0-photo.png;type=image/png'
+curl -X POST 'https://api.example.com/api/Product/UploadImageUrlForProduct?dryRun=true' -F 'file=@photo.png;type=image/png'
 ```
 
 ### Rate Limiting
 
 All generated `Upload*For*` endpoints are decorated with `[EnableRateLimiting(SpiderlyRateLimitPolicies.BlobUpload)]`. Calling `spiderly.AddRateLimiting()` in your `AddSpiderly(...)` setup registers the policy with a default of **20 requests per minute per caller**. A caller is an IPv4 address or an IPv6 /64 (`Helper.GetCallerKey`), since RFC 6177 gives each site at least one /64. Override the policy in your own `Configure<RateLimiterOptions>` call to tune the limit without forking Spiderly.
 
-### Default image processing
+### Image processing
 
-For raster image files (`image/*` except `image/svg+xml` — see `Helper.IsOptimizableImage`), the default `OnBefore{Property}BlobFor{Entity}IsUploaded` hook:
+Spiderly changes no bytes by itself. The app's one Upload rule (`MediaStoreOptions.UploadRule`, [media store](/docs/file-storage/media-store)) passes every upload: a format conversion, metadata removal, an upright turn. Without a rule the bytes are stored as they are. A column's own check stays on the column:
 
-1. **Validates dimensions** — if `[ImageWidth]` or `[ImageHeight]` are set, checks exact pixel dimensions
-2. **Optimizes** — converts to **WebP** format at **85% quality**
+1. **Validates dimensions** — if `[ImageWidth]` or `[ImageHeight]` are set, the generated `ValidateImageFor{Property}Of{Entity}` checks exact pixel dimensions of the stored picture.
 
 Every image read goes through Spiderly's image reader, `Spiderly.Shared.Images.ImageReader`: bytes in; the image, its size and its format out, or an `ImageRefusedException`. Use it in your own code too, so no caller depends on the image library inside it.
 
-The reader **decodes only JPEG, PNG, WebP and GIF** (`ImageReader.DecodedFormats`). A decode of any other format, such as TIFF or BMP, gets an `ImageRefusedException` that names the format, so the optimize step refuses it. `Helper.ValidateImageDimensions` and `Helper.OptimizeImage` turn a refusal into a `BusinessException` with the key `ImageCannotBeRead`. The refusal stays as its inner exception, for logs. Uploaded bytes are untrusted, and a decoder that never runs cannot be attacked. The image library inside the reader is NetVips with its bundled libvips (no system library, no license key). The reader reads each signature itself and calls only the libvips loader of that format, so libvips never picks a decoder from the bytes, and its untrusted loaders stay blocked. An animated GIF or WebP keeps every frame, and its size is one frame's. A size or format read (`Identify`, `DetectFormat`) reads only the header, so it also names TIFF, BMP, PBM, TGA and QOI. On an image property, accept only the four decoded formats in `[AcceptedFileTypes]`, or override the optimize hook.
+The reader **decodes only JPEG, PNG, WebP, GIF, AVIF and TIFF** (`ImageReader.DecodedFormats`). A decode of any other format, such as BMP, gets an `ImageRefusedException` that names the format. `Helper.ValidateImageDimensions` and `Helper.OptimizeImage` turn a refusal into a `BusinessException` with the key `ImageCannotBeRead`. The refusal stays as its inner exception, for logs. Uploaded bytes are untrusted, and a decoder that never runs cannot be attacked. The image library inside the reader is NetVips with its bundled libvips (no system library, no license key). The reader reads each signature itself and calls only the libvips loader of that format, so libvips never picks a decoder from the bytes, and its untrusted loaders stay blocked. An animated GIF or WebP keeps every frame, and its size is one frame's. A TIFF or an AVIF decodes its first page or image. A size or format read (`Identify`, `DetectFormat`) reads only the header, so it also names BMP, PBM, TGA and QOI. `Identify` also gives the page or frame count (`ImageHeader.Pages`), so your code can refuse a TIFF of more than one page before any decode. For an AVIF, `Pages` counts the top-level images, not the frames of a sequence. The bundled libvips has no HEVC codec, so the reader does not know HEIC. It refuses a HEIC with no format. On an image property, accept only the decoded formats in `[AcceptedFileTypes]`. A column that accepts another raster image format fails the build with [`SPIDERLY034`](/docs/build-diagnostics/file-storage#spiderly034).
 
-SVG is a vector text format the image reader cannot decode, so it skips both steps and uploads as-is; its safety is enforced by the structural validation in the upload flow above.
+SVG is a vector text format the image reader cannot decode, so it skips the dimension check; its safety is enforced by the structural validation in the upload flow above.
 
 ## File Processing Hooks
 
 All hooks are `virtual` methods on the generated entity service class (e.g., `ProductServiceGenerated`). Override them in your entity service class (e.g., `ProductService`) to customize behavior.
 
-| Hook                                                    | Purpose                        | Default Behavior                                  |
-| ------------------------------------------------------- | ------------------------------ | ------------------------------------------------- |
-| `OnBefore{Property}BlobFor{Entity}UploadIsAuthorized()` | Custom pre-authorization logic | No-op                                             |
-| `OnBefore{Property}BlobFor{Entity}IsUploaded()`         | Process file before storage    | Images: validate + optimize. Others: read bytes   |
-| `ValidateImageFor{Property}Of{Entity}()`                | Custom dimension validation    | Exact match if `[ImageWidth]`/`[ImageHeight]` set |
-| `OptimizeImageFor{Property}Of{Entity}()`                | Custom image optimization      | Convert to WebP at 85% quality                    |
-| `GetBlobDescriptiveNameFor{Property}Of{Entity}()`       | [Descriptive key names](/docs/file-storage/storage-keys#descriptive-file-names--the-getblobdescriptivename-hook) | Empty → GUID-only key |
+| Hook                                                        | Purpose                                     | Default Behavior                                  |
+| ----------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------- |
+| `OnBefore{Property}BlobFor{Entity}UploadIsAuthorized(file)` | Custom pre-authorization logic              | No-op                                             |
+| `ValidateImageFor{Property}Of{Entity}(bytes)`               | The column's own check of a raster picture  | Exact match if `[ImageWidth]`/`[ImageHeight]` set |
 
-### Example: custom image optimization
+### Example: a column's own check
 
-Override the optimization hook to resize images before storage. `newImageSize` is the bounds the image is scaled to fit within, aspect ratio kept:
+A banner takes only a wide picture. The hook reads the bytes the media store stores, after the Upload rule, so a phone photo the rule turned upright is judged upright. A `BusinessException` answers 422 under `/file`:
 
 ```csharp
 using Spiderly.Shared.Images;
 
-public override async Task<byte[]> OptimizeImageForLogoOfBrand(
-    Stream stream, IFormFile file, int id)
+public override Task ValidateImageForImageUrlOfBanner(byte[] bytes)
 {
-    return await Helper.OptimizeImage(
-        stream,
-        newImageSize: new ImageSize(400, 400),
-        quality: 90
-    );
-}
-```
-
-### Example: skip optimization for a specific property
-
-```csharp
-public override async Task<byte[]> OptimizeImageForBannerOfHomePage(
-    Stream stream, IFormFile file, long id)
-{
-    return await Helper.ReadAllBytesAsync(stream);
+    ImageSize size = ImageReader.Identify(bytes).Size;
+    return size.Width < size.Height * 2
+        ? throw new BusinessException("A banner is at least twice as wide as it is high.")
+        : Task.CompletedTask;
 }
 ```
