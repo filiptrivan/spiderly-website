@@ -276,7 +276,7 @@ File upload with validation. A file outside `acceptedFileTypes` or over `maxFile
 | `onFileSelected` | `SpiderlyFileSelectEvent` | Fires when a file is selected |
 | `onFileRemoved` | `null` | Fires when the file is removed |
 
-`SpiderlyFileSelectEvent` contains: `file` (File), `formData` (FormData ready to POST: the file, and `name` when set), `width` and `height` (for images). The generated upload sets the answer's `url` as the control's value; with `isUrlFileData`, the control then shows the stored file from that URL.
+`SpiderlyFileSelectEvent` contains: `file` (File), `formData` (FormData ready to POST: the file, and `name` when set), `width` and `height` (for images). Both are absent for a picture the browser cannot decode, such as a TIFF in Chrome, and `onFileSelected` still fires. The generated upload sets the answer's `url` as the control's value; with `isUrlFileData`, the control then shows the stored file from that URL.
 
 ```html
 <spiderly-file
