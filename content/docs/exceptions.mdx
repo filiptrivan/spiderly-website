@@ -33,7 +33,7 @@ The `errorCode` discriminator is one of these machine-readable values (generated
 | `SecurityViolationException`              | 403            | Error       | Generic error                    | Yes          |
 | `DbUpdateConcurrencyException`            | 409            | Warning     | Localized `ConcurrencyException` | No           |
 | `DbUpdateException` (unique violation)    | 422            | Information | Per-field errors                 | No           |
-| `DbUpdateException` (FK violation)        | 409            | Warning     | Localized message                | No           |
+| `DbUpdateException` or bare, FK violation | 409            | Warning     | Localized message                | No           |
 | Unhandled                                 | 500            | Error       | Generic error                    | Yes          |
 
 ## BusinessException
@@ -123,7 +123,12 @@ public class Book : BusinessObject<long>
 
 ### A foreign-key violation answers 409
 
-A foreign-key violation answers `409 Conflict` with `errorCode: "foreign_key_violation"` and the localized `ForeignKeyConstraintException` message. Other `DbUpdateException` instances fall through to the generic 500 handler. The handler answers a `DbUpdateConcurrencyException` with a 409 and the `ConcurrencyException` message.
+A foreign-key violation answers `409 Conflict` with `errorCode: "foreign_key_violation"` and the localized `ForeignKeyConstraintException` message. The handler reads the violation in two shapes:
+
+- `SaveChangesAsync` throws a `DbUpdateException` around the exception of the database provider.
+- `ExecuteDeleteAsync` and `ExecuteUpdateAsync` throw the bare exception of the provider, for example a `PostgresException`. A generated `Delete{Entity}` or `Delete{Entity}List` deletes this way. So a delete of a row that another row still points at answers this same 409.
+
+Other `DbUpdateException` instances fall through to the generic 500 handler. The handler answers a `DbUpdateConcurrencyException` with a 409 and the `ConcurrencyException` message.
 
 ## Unhandled Exceptions
 
