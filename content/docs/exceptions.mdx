@@ -33,7 +33,7 @@ The `errorCode` discriminator is one of these machine-readable values (generated
 | `SecurityViolationException`              | 403            | Error       | Generic error                    | Yes          |
 | `DbUpdateConcurrencyException`            | 409            | Warning     | Localized `ConcurrencyException` | No           |
 | `DbUpdateException` (unique violation)    | 422            | Information | Per-field errors                 | No           |
-| `DbUpdateException` or bare, FK violation | 409            | Warning     | Localized message                | No           |
+| `DbUpdateException` or the provider's exception (FK violation) | 409            | Warning     | Localized message                | No           |
 | Unhandled                                 | 500            | Error       | Generic error                    | Yes          |
 
 ## BusinessException
