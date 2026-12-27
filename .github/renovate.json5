@@ -1,0 +1,15 @@
+// spiderly-website's exception to the shared preset (umbrella ADR 0374 decision 9). Each other
+// package follows the preset.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["github>filiptrivan/ci-workflows//renovate/default.json5"],
+  packageRules: [
+    {
+      // Each fumadocs-ui release asks for the fumadocs-core of its own exact version (npm, read
+      // 2026-12-27). The preset gives each its own branch, so neither could install alone.
+      description: "fumadocs-ui and fumadocs-core, in one branch.",
+      matchPackageNames: ["fumadocs-core", "fumadocs-ui"],
+      groupName: "Fumadocs",
+    },
+  ],
+}
