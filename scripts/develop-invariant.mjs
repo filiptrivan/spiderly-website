@@ -1,7 +1,7 @@
-// The develop invariant: master is an ancestor of the commit that becomes develop's tip. spiderly's
-// release.yml fast-forwards this repo's master to develop on each stable release. A commit made on
-// master and never brought into develop breaks that fast-forward, and it shows only at the next
-// release (this repo's #75). This check finds it before the next push to develop.
+// The develop invariant: master is an ancestor of the commit that becomes develop's tip. Each
+// production deploy fast-forwards master to develop. A commit made on master and never brought into
+// develop breaks that fast-forward, and it shows only at the next deploy (this repo's #75). This
+// check finds it before the next push to develop.
 //
 // It reads `origin/master` and HEAD, and fetches nothing. In the Merge queue, HEAD is the merged
 // tree, and the queue places origin's master in the tree, since the manifest names it in `refs`.
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 export const CHECK = 'master is an ancestor of develop';
 
-const FIX = 'git checkout develop && git rebase origin/master && git push --force-with-lease';
+const FIX = 'git fetch origin master && git merge origin/master';
 
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 
@@ -43,7 +43,7 @@ export function developInvariant(cwd = '.') {
     return {
       ok: true,
       lines: [
-        'develop invariant: master is an ancestor of HEAD, so the release fast-forward of master works',
+        'develop invariant: master is an ancestor of HEAD, so the fast-forward of master works',
       ],
     };
   }
@@ -53,7 +53,7 @@ export function developInvariant(cwd = '.') {
     .split('\n')
     .filter(Boolean);
   return red(
-    `master holds ${missing.length} commit(s) that develop does not; the release fast-forward of master fails until you run: ${FIX}`,
+    `master holds ${missing.length} commit(s) that develop does not; the fast-forward of master to develop fails until a change brings them in. On its branch, run: ${FIX}`,
     missing.map((line) => `  ${line}`),
   );
 }
