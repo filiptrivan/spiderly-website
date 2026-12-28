@@ -1,5 +1,6 @@
 {
   "installs": "npm ci",
+  "refs": ["master"],
   "checks": [
     {
       "name": "types",
@@ -24,6 +25,19 @@
       "name": "no task lists",
       "fast": true,
       "command": "node \"$CI_WORKFLOWS/no-task-lists/no-task-lists.mjs\"",
+      "ciWorkflows": true
+    },
+    {
+      "name": "master is an ancestor of develop",
+      "fast": true,
+      "commands": {
+        "push": "node scripts/develop-invariant.mjs"
+      }
+    },
+    {
+      "name": "workflow policy",
+      "fast": true,
+      "command": "node \"$CI_WORKFLOWS/workflow-policy/pins.mjs\" --root .",
       "ciWorkflows": true
     }
   ]
