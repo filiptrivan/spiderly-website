@@ -19,6 +19,12 @@
       "fast": true,
       "command": "node \"$CI_WORKFLOWS/size-cap/size-cap.mjs\" --base origin/develop",
       "ciWorkflows": true
+    },
+    {
+      "name": "no task lists",
+      "fast": true,
+      "command": "node \"$CI_WORKFLOWS/no-task-lists/no-task-lists.mjs\"",
+      "ciWorkflows": true
     }
   ]
 }
