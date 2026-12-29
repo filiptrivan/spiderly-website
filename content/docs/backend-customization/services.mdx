@@ -68,7 +68,7 @@ protected override async Task<FieldErrors> ValidateProductAsync(ProductSaveBodyD
 
 #### Dry Run
 
-Every generated Save endpoint takes `?dryRun=true`. A dry run runs steps 0 to 3 and stops: it opens no transaction, runs no write hook and stores nothing. A body that passes answers `204 No Content`; a refusal answers the same `422` the save would. A client uses it to show what the server will refuse before it saves. On the service, the same call is `DryRunSave{Entity}Async`.
+Every generated Save endpoint takes `?dryRun=true`. A dry run runs steps 0 to 3 and stops: it opens no transaction, runs no write hook and stores nothing. A body that passes answers `204 No Content`; a refusal answers the same `422` the save would. A client uses it to show what the server will refuse before it saves. On the service, the same call is `DryRunSave{Entity}Async`. In the generated Angular client, it is the second argument of the save: `apiService.saveProduct(saveBody, true)` gives `null` for a body that passes.
 
 ### Get Hooks
 
