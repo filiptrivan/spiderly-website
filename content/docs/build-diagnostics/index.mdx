@@ -46,7 +46,7 @@ Diagnostics are reported by the generator's `SourceProductionContext`, so they b
 | <span id="spiderly020" className="scroll-m-28" />[SPIDERLY020](/docs/build-diagnostics/relationships#spiderly020) | Error | `[WithOne]` inverse navigation does not exist on the principal |
 | <span id="spiderly021" className="scroll-m-28" />[SPIDERLY021](/docs/build-diagnostics/relationships#spiderly021) | Error | `[Required]` on the principal navigation of a one-to-one is unenforceable |
 | <span id="spiderly022" className="scroll-m-28" />[SPIDERLY022](/docs/build-diagnostics/relationships#spiderly022) | Error | Self-referential one-to-one is not supported |
-| <span id="spiderly023" className="scroll-m-28" />[SPIDERLY023](/docs/build-diagnostics/relationships#spiderly023) | Error | `[ComplexManyToManyList]` junction has no additional data columns |
+| <span id="spiderly023" className="scroll-m-28" />[SPIDERLY023](/docs/build-diagnostics/relationships#spiderly023) | Error | `[ComplexManyToManyList]` junction has no data column without `[ReadOnly]` or `[SystemColumn]`; only such columns decide if a row is blank |
 | <span id="spiderly024" className="scroll-m-28" />[SPIDERLY024](/docs/build-diagnostics/generators#spiderly024) | Error | A Spiderly source generator faulted |
 | <span id="spiderly025" className="scroll-m-28" />[SPIDERLY025](/docs/build-diagnostics/entities#spiderly025) | Error | `[DisplayName]` on an entity requires a property path |
 | <span id="spiderly026" className="scroll-m-28" />[SPIDERLY026](/docs/build-diagnostics/entities#spiderly026) | Error | `[UITableColumn]` field does not exist |
@@ -56,6 +56,7 @@ Diagnostics are reported by the generator's `SourceProductionContext`, so they b
 | <span id="spiderly031" className="scroll-m-28" />[SPIDERLY031](/docs/build-diagnostics/file-storage#spiderly031) | Warning | Blob `KeyPrefix` departs from the lowercase kebab-case convention |
 | <span id="spiderly033" className="scroll-m-28" />[SPIDERLY033](/docs/build-diagnostics/controllers#spiderly033) | Warning | The Angular client cannot read the controller's `[Route]` template |
 | <span id="spiderly034" className="scroll-m-28" />[SPIDERLY034](/docs/build-diagnostics/file-storage#spiderly034) | Error | `[AcceptedFileTypes]` names an image format the image reader cannot read |
+| <span id="spiderly035" className="scroll-m-28" />[SPIDERLY035](/docs/build-diagnostics/relationships#spiderly035) | Error | The parent link of a `[UIOrderedOneToMany]` child is server-owned |
 
 ## Suppressing Diagnostics
 
