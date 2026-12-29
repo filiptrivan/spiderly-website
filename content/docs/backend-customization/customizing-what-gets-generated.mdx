@@ -46,7 +46,7 @@ public class DiscountCode : BusinessObject<int>
 }
 ```
 
-A many-to-one or one-to-one link works the same way. Mark the navigation or its declared key: either mark closes both. A generated save keeps the stored link, whatever id the body holds. On an insert the link is empty, unless you set it on the entity in `OnBefore{Entity}Insert`. Never mark the parent link of a `[UIOrderedOneToMany]` child, because the parent's save writes that link through the child's body.
+A many-to-one or one-to-one link works the same way. Mark the navigation or its explicit foreign key: either mark closes both. The generated `Save{Entity}` keeps the stored link, whatever id the body holds. On an insert the link is empty, unless you set it on the entity in `OnBefore{Entity}Insert`. The parent link of a `[UIOrderedOneToMany]` child cannot be marked ([SPIDERLY035](/docs/build-diagnostics/relationships#spiderly035)).
 
 ```csharp
 [ReadOnly] // only your approval flow assigns the company

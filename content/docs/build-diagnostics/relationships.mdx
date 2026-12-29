@@ -114,3 +114,11 @@ A `[WithOne]` navigation whose target type is the declaring entity itself is rej
 The junction entity named by `[ComplexManyToManyList]` holds nothing but its two foreign keys. The generated grid tells a linked row apart from an empty placeholder row by whether its data columns are filled, so a junction with no data columns has no way to express "not linked" — every row would be saved as a link.
 
 **Fix:** use a plain collection (a simple many-to-many) if the relationship carries no extra data, or add the data column the junction exists to hold.
+
+## SPIDERLY035
+
+**The parent link of a `[UIOrderedOneToMany]` child is server-owned.**
+
+A save of the parent writes this link through each child's body. A link marked `[ReadOnly]` or `[SystemColumn]`, on the navigation or on its explicit foreign key, is never written from a body. So each new child would lose its parent.
+
+**Fix:** remove the mark. The parent's save already sets the link itself, whatever id the child's body holds.
