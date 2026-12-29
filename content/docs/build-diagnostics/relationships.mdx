@@ -114,3 +114,11 @@ A `[WithOne]` navigation whose target type is the declaring entity itself is rej
 The generated form shows one row for each entity of the other side. Only the data columns with no `[ReadOnly]` and no `[SystemColumn]` decide if a row is blank, and a blank row means "not linked". A marked column cannot decide it, because the save never writes that column from the body. So a junction with only its two foreign keys, or with only marked data columns, cannot express "not linked".
 
 **Fix:** use a plain collection (a simple many-to-many) if the user edits no data on the relationship, or add a data column with no `[ReadOnly]` and no `[SystemColumn]`.
+
+## SPIDERLY035
+
+**The parent link of a `[UIOrderedOneToMany]` child is server-owned.**
+
+A save of the parent writes this link through each child's body. A link marked `[ReadOnly]` or `[SystemColumn]`, on the navigation or on its explicit foreign key, is never written from a body. So each new child would lose its parent.
+
+**Fix:** remove the mark. The parent's save already sets the link itself, whatever id the child's body holds.
